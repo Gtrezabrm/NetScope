@@ -28,7 +28,7 @@ class AdvancedDiagnosticsService {
       final request = await client.getUrl(Uri.parse('https://cloudflare-dns.com/dns-query?name=example.com&type=A'));
       request.headers.set('accept', 'application/dns-json');
       final response = await request.close().timeout(const Duration(seconds: 5));
-      await response.drain<void>();
+      await response.drain<void>().timeout(const Duration(seconds: 5));
       return DiagnosticResult(name: 'DoH', success: response.statusCode >= 200 && response.statusCode < 300, latencyMs: watch.elapsedMilliseconds, detail: 'HTTPS ${response.statusCode}');
     } catch (_) {
       return DiagnosticResult(name: 'DoH', success: false, latencyMs: watch.elapsedMilliseconds, detail: 'دسترسی به DoH ناموفق بود');

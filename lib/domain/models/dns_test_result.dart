@@ -53,8 +53,12 @@ class DnsTestResult {
   /// a score component and a strong multiplier once loss exceeds 20%.
   double get score {
     if (!isSuccessful) return double.nan;
-    final latencyScore = (100 - averageMs * 0.65).clamp(0, 100).toDouble();
-    final stabilityScore = (100 - jitterMs * 1.8).clamp(0, 100).toDouble();
+    // Smooth curves never saturate at zero, so slow links still rank
+    // correctly. Median resists a single latency spike.
+    final latencyRatio = medianMs / 150;
+    final latencyScore = 100 / (1 + latencyRatio * latencyRatio);
+    final jitterRatio = jitterMs / 40;
+    final stabilityScore = 100 / (1 + jitterRatio * jitterRatio);
     final reliabilityScore = (successRate * 100).clamp(0, 100).toDouble();
     final base = latencyScore * 0.40 + stabilityScore * 0.25 + reliabilityScore * 0.35;
     final reliabilityFactor = (successRate / 0.80).clamp(0, 1).toDouble();

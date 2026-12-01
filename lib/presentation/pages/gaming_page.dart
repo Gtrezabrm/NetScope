@@ -22,7 +22,7 @@ class _GamingPageState extends State<GamingPage> {
   Future<void> run() async {
     if (running) return;
     final customHost = hostController.text.trim();
-    final port = int.tryParse(portController.text.trim()) ?? 443;
+    final port = int.tryParse(portController.text.trim()) ?? 0;
     if (port < 1 || port > 65535) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('پورت باید بین 1 تا 65535 باشد.')));
       return;

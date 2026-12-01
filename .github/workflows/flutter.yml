@@ -20,6 +20,8 @@ jobs:
 
       - run: flutter pub get
 
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
       - name: Prepare production keystore
         env:
           NETSCOPE_KEYSTORE_BASE64: ${{ secrets.NETSCOPE_KEYSTORE_BASE64 }}

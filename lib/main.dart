@@ -23,6 +23,7 @@ class _RootState extends State<_Root> {
     switch (value) {
       case 'light': return ThemeMode.light;
       case 'system': return ThemeMode.system;
+      case 'dark': return ThemeMode.dark;
       default: return ThemeMode.system;
     }
   }

@@ -17,6 +17,14 @@ class NetworkInfo {
     this.ipv6 = const [],
   });
 
+  bool sameAs(NetworkInfo other) =>
+      connected == other.connected &&
+      validated == other.validated &&
+      transport == other.transport &&
+      ipv4 == other.ipv4 &&
+      ipv6.join(',') == other.ipv6.join(',') &&
+      dnsServers.join(',') == other.dnsServers.join(',');
+
   bool get internetAvailable => connected && validated;
 
   String get connectionLabel {

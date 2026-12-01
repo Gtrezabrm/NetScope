@@ -67,13 +67,26 @@ class GamingDiagnosticsService {
     var attempts = 0;
     var status = PortStatus.error;
 
-    for (var i = 0; i < repetitions; i++) {
+    // Resolve once: every sample then hits the same IP and excludes DNS time.
+    InternetAddress? address;
+    try {
+      final found = await InternetAddress.lookup(host).timeout(const Duration(seconds: 4));
+      if (found.isNotEmpty) {
+        address = found.firstWhere((a) => a.type == InternetAddressType.IPv4, orElse: () => found.first);
+      }
+    } catch (e) {
+      lastError = e.toString();
+    }
+    // A name that cannot be resolved counts as one failed attempt.
+    if (address == null) attempts = 1;
+
+    for (var i = 0; address != null && i < repetitions; i++) {
       if (shouldContinue != null && !shouldContinue()) break;
       final watch = Stopwatch()..start();
       Socket? socket;
       attempts++;
       try {
-        socket = await Socket.connect(host, port, timeout: timeout);
+        socket = await Socket.connect(address, port, timeout: timeout);
         samples.add(watch.elapsedMilliseconds);
         status = PortStatus.open;
       } catch (e) {

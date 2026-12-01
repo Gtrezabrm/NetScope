@@ -50,7 +50,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   Future<void> _refreshNetwork() async {
     final info = await NetworkInfo.read();
-    if (mounted) setState(() => _network = info);
+    if (mounted && !info.sameAs(_network)) setState(() => _network = info);
   }
 
   @override
@@ -76,28 +76,43 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   DnsTestResult? get bestResult { final successful = sortedResults.where((e) => e.isReliable); return successful.isEmpty ? null : successful.first; }
 
+  static const _parallelTests = 4;
+
   Future<void> runFullBenchmark({int? repetitions}) async {
     if (_testing) return;
-    await _refreshNetwork();
-    if (!_network.internetAvailable) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتصال اینترنت تأیید نشده است؛ ابتدا اتصال را بررسی کن.'))); return; }
-    setState(() { _testing = true; _cancelRequested = false; _completedServers = 0; _results.clear(); });
-
-    for (final server in _servers) {
-      if (_cancelRequested || !mounted) break;
+    // Lock before the first await so a double tap cannot start two runs.
+    setState(() { _testing = true; _cancelRequested = false; });
+    try {
       await _refreshNetwork();
-      if (!_network.internetAvailable) break;
-      final result = await _benchmark.testOne(server, repetitions: repetitions ?? _samples, shouldContinue: () => mounted && _testing && !_cancelRequested);
-      if (!mounted || _cancelRequested) break;
-      setState(() { _results[server.id] = result; _completedServers++; });
-    }
+      if (!mounted) return;
+      if (!_network.internetAvailable) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتصال اینترنت تأیید نشده است؛ ابتدا اتصال را بررسی کن.')));
+        return;
+      }
+      setState(() { _completedServers = 0; _results.clear(); });
 
-    if (!mounted) return;
-    final best = bestResult;
-    if (_completedServers > 0) {
+      bool active() => mounted && !_cancelRequested && _network.internetAvailable;
+      // Snapshot: the user may add or remove servers while the test runs.
+      final queue = List<DnsServer>.of(_servers);
+      var next = 0;
+      Future<void> worker() async {
+        while (active() && next < queue.length) {
+          final server = queue[next++];
+          final result = await _benchmark.testOne(server, repetitions: repetitions ?? _samples, shouldContinue: active);
+          if (!active()) return;
+          setState(() { _results[server.id] = result; _completedServers++; });
+        }
+      }
+      await Future.wait(List.generate(_parallelTests, (_) => worker()));
+
+      if (!mounted || _completedServers == 0) return;
+      final best = bestResult;
       await _storage.addHistory(tested: _completedServers, successful: _results.values.where((e) => e.isSuccessful).length, bestName: best?.server.name, bestScore: best?.score, at: DateTime.now());
-      _history = await _storage.loadHistory();
+      final history = await _storage.loadHistory();
+      if (mounted) setState(() => _history = history);
+    } finally {
+      if (mounted) setState(() { _testing = false; _cancelRequested = false; });
     }
-    setState(() { _testing = false; _cancelRequested = false; });
   }
 
   void cancelBenchmark() { if (_testing) setState(() => _cancelRequested = true); }

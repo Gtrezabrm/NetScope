@@ -9,7 +9,7 @@ class DnsBenchmarkService {
   Future<DnsTestResult> testOne(
     DnsServer server, {
     int repetitions = 5,
-    Duration timeout = const Duration(milliseconds: 1200),
+    Duration timeout = const Duration(milliseconds: 2000),
     List<String> domains = const [
       'example.com',
       'cloudflare.com',
@@ -53,10 +53,12 @@ class DnsBenchmarkService {
         }
       }
 
-      lastStatus = result.status;
-      lastError = result.error;
-      if (result.status == DnsTestStatus.success && result.latencyMs != null) {
-        samples.add(result.latencyMs!);
+      // Latency, jitter and loss describe the primary resolver only. A
+      // secondary answer is reported separately and must not hide loss.
+      lastStatus = primary.status;
+      lastError = usedSecondary ? 'فقط Secondary پاسخ داد' : primary.error;
+      if (primary.status == DnsTestStatus.success && primary.latencyMs != null) {
+        samples.add(primary.latencyMs!);
         consecutiveFailures = 0;
       } else {
         consecutiveFailures++;
