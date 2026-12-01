@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 import '../../core/app_theme.dart';
-import 'advanced_diagnostics_page.dart';
 
 class SettingsPage extends StatelessWidget {
   final int samples;
@@ -21,11 +20,10 @@ class SettingsPage extends StatelessWidget {
       const SizedBox(height: 18),
       _item(context, Icons.timer_outlined, 'تعداد نمونه‌ها', '$samples درخواست برای هر DNS', () => _samplesDialog(context)),
       _item(context, Icons.palette_outlined, 'ظاهر برنامه', 'تاریک، روشن یا هماهنگ با سیستم', () => _themeDialog(context)),
-      _item(context, Icons.biotech_rounded, 'تشخیص‌های پیشرفته', 'IPv6، DoH و DoT', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdvancedDiagnosticsPage()))),
       _item(context, Icons.delete_sweep_outlined, 'پاک کردن تاریخچه', 'حذف نتایج ذخیره‌شده قبلی', () => _clearHistory(context)),
-      _item(context, Icons.route_rounded, 'روش اندازه‌گیری', 'توضیح دقیق روش سنجش DNS و Gaming', () => _methodDialog(context)),
-      _item(context, Icons.info_outline_rounded, 'درباره NetScope', 'نسخه 1.0.0 • ابزار تشخیص شبکه', () => _about(context)),
-      Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: AppTheme.card(context), borderRadius: BorderRadius.circular(18)), child: Text('NetScope برای انتخاب DNS، زمان پاسخ و پایداری شبکه را اندازه می‌گیرد. بخش Gaming اتصال TCP به مقصدهای مشخص را بررسی می‌کند و نتیجه آن Ping داخل بازی نیست.', style: TextStyle(color: muted, fontSize: 11, height: 1.7))),
+      _item(context, Icons.route_rounded, 'روش اندازه‌گیری', 'هر عدد چگونه اندازه‌گیری می‌شود', () => _methodDialog(context)),
+      _item(context, Icons.info_outline_rounded, 'درباره NetScope', 'نسخه 2.0.0 • ابزار تشخیص شبکه', () => _about(context)),
+      Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: AppTheme.card(context), borderRadius: BorderRadius.circular(18)), child: Text('همه اندازه‌گیری‌ها روی همین دستگاه و اتصال فعلی انجام می‌شوند. برای IP عمومی و تست سرعت از سرویس Cloudflare استفاده می‌شود.', style: TextStyle(color: muted, fontSize: 11, height: 1.7))),
     ]));
   }
 
@@ -59,22 +57,20 @@ class SettingsPage extends StatelessWidget {
           textDirection: TextDirection.rtl,
           child: SingleChildScrollView(
             child: Text(
-              '''در NetScope، هر عدد باید قابل توضیح باشد.
+              '''• عیب‌یابی
+برای هر سایت مراحل DNS، اتصال TCP پورت 443 و TLS جداگانه بررسی می‌شود. علت‌ها از همین نتایج نتیجه‌گیری می‌شوند و جاهایی که قطعی نیستند «احتمالاً» نوشته شده است.
 
-• DNS Benchmark
-به هر Resolver انتخاب‌شده مستقیماً روی UDP/53 درخواست DNS فرستاده می‌شود. زمان از ارسال درخواست تا دریافت پاسخ اندازه‌گیری می‌شود و برای محاسبه Latency از سرور واسطه استفاده نمی‌کنیم.
+• پینگ و MTU
+با ابزار ping خود Android. اگر مقصد ICMP را جواب ندهد، اتلاف گزارش نمی‌شود.
 
-• Gaming / TCP Connectivity
-به مقصد مشخص روی TCP و Port مشخص اتصال برقرار می‌شود. زمان برقراری اتصال اندازه‌گیری می‌شود. این عدد Ping داخل بازی یا ICMP Ping نیست.
+• رهگیری DNS
+درخواست به 192.0.2.1 فرستاده می‌شود که نباید هیچ پاسخی بدهد.
 
-• وضعیت اتصال
-«باز» یعنی مقصد اتصال TCP را پذیرفته است. «بسته / رد شد» یعنی مقصد صریحاً اتصال را رد کرده است. «فیلترشده / بدون پاسخ» یعنی در مهلت تست پاسخ قابل اتکا دریافت نشده است؛ Timeout به‌تنهایی اثبات نمی‌کند Port واقعاً بسته است.
+• تست سرعت
+چهار اتصال هم‌زمان به speed.cloudflare.com؛ ثانیه‌های آغازین کنار گذاشته می‌شوند.
 
-• Loss
-در DNS، Loss درصد دورهای بدون پاسخ موفق است. در Gaming، Loss نرخ تلاش‌های ناموفق TCP است. این دو معادل Packet Loss واقعی ICMP یا UDP نیستند.
-
-• نتیجه‌ها
-بهترین DNS برای اتصال فعلی کاربر انتخاب می‌شود؛ هیچ DNS یا مسیر شبکه‌ای به‌صورت جهانی «بهترین» فرض نمی‌شود.''',
+• تست DNS
+درخواست مستقیم UDP/53. تأخیر، نوسان و اتلاف فقط مربوط به نشانی Primary است. نتیجه می‌تواند تحت تأثیر کش DNS باشد.''',
               textAlign: TextAlign.right,
               style: TextStyle(height: 1.8),
             ),
@@ -85,7 +81,7 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
-  void _about(BuildContext context) => showAboutDialog(context: context, applicationName: 'NetScope', applicationVersion: '1.0.0', applicationLegalese: 'Android-first DNS & Network Diagnostics', children: const [SizedBox(height: 12), Directionality(textDirection: TextDirection.rtl, child: Text('''NetScope یک ابزار متن‌باز برای سنجش DNS، پایداری شبکه و قابلیت اتصال است. این پروژه برای ارائه یک تصویر شفاف و قابل‌اندازه‌گیری از وضعیت اتصال کاربر ساخته شده است.
+  void _about(BuildContext context) => showAboutDialog(context: context, applicationName: 'NetScope', applicationVersion: '2.0.0', applicationLegalese: 'Android-first DNS & Network Diagnostics', children: const [SizedBox(height: 12), Directionality(textDirection: TextDirection.rtl, child: Text('''NetScope یک ابزار متن‌باز برای سنجش DNS، پایداری شبکه و قابلیت اتصال است. این پروژه برای ارائه یک تصویر شفاف و قابل‌اندازه‌گیری از وضعیت اتصال کاربر ساخته شده است.
 
 ساخته‌شده با ❤️ توسط Gtrezabrm''', textAlign: TextAlign.right))]);
 }

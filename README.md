@@ -1,5 +1,7 @@
 # 🌐 NetScope
 
+> **2.0:** staged connectivity diagnosis with suggested fixes, speed and bufferbloat test, and parallel DNS benchmark. The gaming and advanced-diagnostics screens were removed.
+
 > **Android-first DNS & network diagnostics — built to measure, not guess.**
 
 [![Flutter](https://img.shields.io/badge/Flutter-Android--first-02569B?logo=flutter&logoColor=white)](https://flutter.dev/)

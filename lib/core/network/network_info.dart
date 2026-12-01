@@ -8,6 +8,14 @@ class NetworkInfo {
   final String? ipv4;
   final List<String> ipv6;
 
+  final bool vpn;
+  final bool captivePortal;
+  final bool metered;
+  final String? gateway;
+  final String? privateDns;
+  final int? mtu;
+  final int? signalDbm;
+
   const NetworkInfo({
     required this.connected,
     required this.validated,
@@ -15,12 +23,20 @@ class NetworkInfo {
     required this.dnsServers,
     this.ipv4,
     this.ipv6 = const [],
+    this.vpn = false,
+    this.captivePortal = false,
+    this.metered = false,
+    this.gateway,
+    this.privateDns,
+    this.mtu,
+    this.signalDbm,
   });
 
   bool sameAs(NetworkInfo other) =>
       connected == other.connected &&
       validated == other.validated &&
       transport == other.transport &&
+      vpn == other.vpn &&
       ipv4 == other.ipv4 &&
       ipv6.join(',') == other.ipv6.join(',') &&
       dnsServers.join(',') == other.dnsServers.join(',');
@@ -56,6 +72,13 @@ class NetworkInfo {
         dnsServers: dns,
         ipv4: raw['ipv4']?.toString(),
         ipv6: ipv6,
+        vpn: raw['vpn'] == true,
+        captivePortal: raw['captivePortal'] == true,
+        metered: raw['metered'] == true,
+        gateway: raw['gateway']?.toString(),
+        privateDns: raw['privateDns']?.toString(),
+        mtu: raw['mtu'] as int?,
+        signalDbm: raw['signalDbm'] as int?,
       );
     } catch (_) {
       return const NetworkInfo(
