@@ -9,7 +9,8 @@ class ResultsPage extends StatefulWidget {
   final List<DnsTestResult> results;
   final List<Map<String, dynamic>> history;
   final Future<void> Function() onClearHistory;
-  const ResultsPage({super.key, required this.results, required this.history, required this.onClearHistory});
+  final Widget header;
+  const ResultsPage({super.key, required this.header, required this.results, required this.history, required this.onClearHistory});
   @override State<ResultsPage> createState() => _ResultsPageState();
 }
 
@@ -21,8 +22,9 @@ class _ResultsPageState extends State<ResultsPage> {
     final text = AppTheme.text(context);
     final muted = AppTheme.muted(context);
     return SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 22, 20, 30), children: [
-      Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('نتایج', style: AppTheme.displayStyle(size: 30, color: text)), const SizedBox(height: 4), Text(widget.results.isEmpty ? 'جزئیات تست‌های فعلی اینجا نمایش داده می‌شود' : '${widget.results.where((e) => e.isSuccessful).length} سرویس با موفقیت پاسخ دادند', style: TextStyle(color: muted, fontSize: 12))])), if (widget.history.isNotEmpty) IconButton(onPressed: () => _clearHistory(context), tooltip: 'پاک کردن تاریخچه', icon: const Icon(Icons.delete_sweep_outlined))]),
+      Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('تست DNS', style: AppTheme.displayStyle(size: 30, color: text)), const SizedBox(height: 4), Text(widget.results.isEmpty ? 'جزئیات تست‌های فعلی اینجا نمایش داده می‌شود' : '${widget.results.where((e) => e.isSuccessful).length} سرویس با موفقیت پاسخ دادند', style: TextStyle(color: muted, fontSize: 12))])), if (widget.history.isNotEmpty) IconButton(onPressed: () => _clearHistory(context), tooltip: 'پاک کردن تاریخچه', icon: const Icon(Icons.delete_sweep_outlined))]),
       const SizedBox(height: 12),
+      widget.header,
       if (widget.results.isNotEmpty) _summary(context),
       if (_compare.length >= 2) ...[const SizedBox(height: 12), _compareCard(context)],
       if (widget.results.isNotEmpty) const SizedBox(height: 14),

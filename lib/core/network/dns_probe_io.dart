@@ -14,6 +14,7 @@ Future<DnsProbeResult> probeDns(
 }) async {
   RawDatagramSocket? socket;
   StreamSubscription<RawSocketEvent>? subscription;
+  Timer? timeoutTimer;
 
   try {
     final address = InternetAddress.tryParse(server);
@@ -34,16 +35,8 @@ Future<DnsProbeResult> probeDns(
     final transactionId = Random().nextInt(65536);
     final query = _buildQuery(transactionId, domain, ipv6 ? 0x001C : 0x0001);
 
-    final sent = socket.send(query, address, 53);
-    if (sent <= 0) {
-      return const DnsProbeResult(
-        status: DnsTestStatus.failed,
-        error: 'UDP send failed',
-      );
-    }
-
     final completer = Completer<DnsProbeResult>();
-    final stopwatch = Stopwatch()..start();
+    final stopwatch = Stopwatch();
 
     subscription = socket.listen(
       (event) {
@@ -51,6 +44,8 @@ Future<DnsProbeResult> probeDns(
 
         final datagram = socket?.receive();
         if (datagram == null || datagram.data.length < 12) return;
+        // Ignore packets that do not come from the queried resolver.
+        if (datagram.port != 53 || datagram.address != address) return;
 
         final data = datagram.data;
         final responseId = (data[0] << 8) | data[1];
@@ -69,6 +64,21 @@ Future<DnsProbeResult> probeDns(
               DnsProbeResult(
                 status: DnsTestStatus.failed,
                 error: 'DNS response error: $rcode',
+              ),
+            );
+          }
+          return;
+        }
+
+        // NOERROR without any answer record is not a usable resolution
+        // (common with broken or filtering resolvers).
+        final answerCount = (data[6] << 8) | data[7];
+        if (answerCount == 0) {
+          if (!completer.isCompleted) {
+            completer.complete(
+              const DnsProbeResult(
+                status: DnsTestStatus.failed,
+                error: 'Empty DNS answer',
               ),
             );
           }
@@ -96,7 +106,17 @@ Future<DnsProbeResult> probeDns(
       },
     );
 
-    Future<void>.delayed(timeout, () {
+    // Send only after listening, so the measured time excludes setup work.
+    stopwatch.start();
+    final sent = socket.send(query, address, 53);
+    if (sent <= 0) {
+      return const DnsProbeResult(
+        status: DnsTestStatus.failed,
+        error: 'UDP send failed',
+      );
+    }
+
+    timeoutTimer = Timer(timeout, () {
       if (!completer.isCompleted) {
         completer.complete(
           const DnsProbeResult(
@@ -124,6 +144,7 @@ Future<DnsProbeResult> probeDns(
       error: e.toString(),
     );
   } finally {
+    timeoutTimer?.cancel();
     await subscription?.cancel();
     socket?.close();
   }

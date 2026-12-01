@@ -12,8 +12,8 @@ if (localPropertiesFile.exists()) {
     }
 }
 
-def flutterVersionCode = localProperties.getProperty("flutter.versionCode") ?: "11"
-def flutterVersionName = localProperties.getProperty("flutter.versionName") ?: "1.0.0"
+def flutterVersionCode = localProperties.getProperty("flutter.versionCode") ?: "20"
+def flutterVersionName = localProperties.getProperty("flutter.versionName") ?: "2.0.0"
 
 def releaseKeystorePath = System.getenv("NETSCOPE_KEYSTORE_PATH")
 def releaseKeystorePassword = System.getenv("NETSCOPE_KEYSTORE_PASSWORD")
@@ -60,10 +60,12 @@ android {
 
     buildTypes {
         release {
-            if (!hasReleaseSigning) {
+            if (!hasReleaseSigning && gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") }) {
                 throw new GradleException("Production signing is not configured. Set NETSCOPE_KEYSTORE_PATH, NETSCOPE_KEYSTORE_PASSWORD, and NETSCOPE_KEY_ALIAS.")
             }
-            signingConfig signingConfigs.release
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }
