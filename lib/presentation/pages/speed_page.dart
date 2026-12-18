@@ -6,7 +6,9 @@ import '../widgets.dart';
 
 class SpeedPage extends StatefulWidget {
   final NetworkInfo network;
-  const SpeedPage({super.key, required this.network});
+  /// False while another tab is shown: a running test is stopped then.
+  final bool active;
+  const SpeedPage({super.key, required this.network, this.active = true});
   @override
   State<SpeedPage> createState() => _SpeedPageState();
 }
@@ -18,6 +20,15 @@ class _SpeedPageState extends State<SpeedPage> {
   bool _cancelled = false;
   String _phase = '';
   double? _live;
+
+  @override
+  void didUpdateWidget(SpeedPage old) {
+    super.didUpdateWidget(old);
+    if (old.active && !widget.active && _running) {
+      _cancelled = true;
+      _test.cancel();
+    }
+  }
 
   @override
   void dispose() {
@@ -55,6 +66,7 @@ class _SpeedPageState extends State<SpeedPage> {
     } else {
       out.add('سرعت دانلود برای کارهای معمول و ویدیوی HD مناسب است.');
     }
+    if (r.throttled) out.add('سرعت در میانه دانلود به‌شدت افت کرد. این الگو با کاهش عمدی سرعت پس از چند ثانیه (throttling) سازگار است؛ تست‌های کوتاه آن را نمی‌بینند.');
     if (r.uploadMbps != null && r.uploadMbps! < 1) out.add('آپلود پایین است؛ تماس تصویری و ارسال فایل کند خواهد بود.');
     final bloat = r.bloatMs;
     if (bloat != null && bloat > 100) out.add('هنگام مصرف، تأخیر ${bloat.toStringAsFixed(0)} ms بیشتر می‌شود (Bufferbloat). اگر مودم QoS یا SQM دارد فعالش کن.');
@@ -99,7 +111,7 @@ class _SpeedPageState extends State<SpeedPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               for (final a in _advice(r)) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('• $a', style: const TextStyle(fontSize: 12, height: 1.7))),
               const SizedBox(height: 6),
-              Text('تأخیر اینجا زمان یک درخواست HTTPS است و با پینگ ICMP یکی نیست. نتیجه فقط مسیر تا Cloudflare را نشان می‌دهد.', style: TextStyle(color: AppTheme.muted(context), fontSize: 10, height: 1.7)),
+              Text('تأخیر اینجا زمان یک درخواست HTTPS است و با پینگ ICMP یکی نیست. نتیجه فقط مسیر تا Cloudflare را نشان می‌دهد؛ طبق گزارش‌ها Cloudflare روی بعضی اپراتورهای ایران جداگانه کند می‌شود، پس سرعت سایر مسیرها ممکن است فرق کند.', style: TextStyle(color: AppTheme.muted(context), fontSize: 10, height: 1.7)),
             ]),
           ),
         ],

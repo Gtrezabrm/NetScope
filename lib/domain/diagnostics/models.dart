@@ -14,8 +14,23 @@ class SiteCheck {
   final int? dnsMs;
   final int? tcpMs;
   final int? tlsMs;
-  const SiteCheck({required this.name, required this.host, required this.group, required this.stage, this.ip, this.dnsMs, this.tcpMs, this.tlsMs});
+  /// Set only when the system resolver failed or lied: the address found
+  /// through DoH and whether the site opened through it.
+  final String? dohIp;
+  final bool? dohReachable;
+  const SiteCheck({required this.name, required this.host, required this.group, required this.stage, this.ip, this.dnsMs, this.tcpMs, this.tlsMs, this.dohIp, this.dohReachable});
   bool get ok => stage == SiteStage.ok;
+}
+
+class EncryptedDnsCheck {
+  final String provider;
+  final String kind; // DoH or DoT
+  final bool ok;
+  final int? ms;
+  /// DoH URL template or DoT hostname the user can enter in settings.
+  final String hint;
+  final String? note;
+  const EncryptedDnsCheck({required this.provider, required this.kind, required this.ok, required this.hint, this.ms, this.note});
 }
 
 class PingStats {
@@ -53,7 +68,8 @@ class Snapshot {
   final PublicIdentity? identity;
   final Duration? clockSkew;
   final DateTime takenAt;
-  const Snapshot({required this.network, required this.sites, required this.takenAt, this.rawIpReachable, this.udpDnsWorks, this.dnsIntercepted, this.ipv6Reachable, this.gatewayPing, this.internetPing, this.pathMtu, this.identity, this.clockSkew});
+  final List<EncryptedDnsCheck> encryptedDns;
+  const Snapshot({required this.network, required this.sites, required this.takenAt, this.encryptedDns = const [], this.rawIpReachable, this.udpDnsWorks, this.dnsIntercepted, this.ipv6Reachable, this.gatewayPing, this.internetPing, this.pathMtu, this.identity, this.clockSkew});
 
   Iterable<SiteCheck> group(TargetGroup g) => sites.where((s) => s.group == g);
 }

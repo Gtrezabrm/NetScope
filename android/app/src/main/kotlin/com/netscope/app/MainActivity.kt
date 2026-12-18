@@ -18,7 +18,11 @@ class MainActivity : FlutterActivity() {
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
         channel.setMethodCallHandler { call, result ->
             if (call.method == "getNetworkInfo") {
-                result.success(readNetworkInfo())
+                try {
+                    result.success(readNetworkInfo())
+                } catch (t: Throwable) {
+                    result.error("native", t.message, null)
+                }
             } else {
                 result.notImplemented()
             }
@@ -27,6 +31,18 @@ class MainActivity : FlutterActivity() {
 
     private fun readNetworkInfo(): Map<String, Any?> {
         val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        if (Build.VERSION.SDK_INT < 23) {
+            // activeNetwork needs API 23; older devices only get a basic answer.
+            @Suppress("DEPRECATION")
+            val up = cm.activeNetworkInfo?.isConnected == true
+            return mapOf(
+                "connected" to up,
+                "validated" to up,
+                "transport" to if (up) "شبکه" else "بدون اتصال",
+                "dnsServers" to emptyList<String>(),
+                "ipv6" to emptyList<String>()
+            )
+        }
         val active = cm.activeNetwork
         if (active == null) {
             return mapOf(

@@ -22,7 +22,7 @@ class SettingsPage extends StatelessWidget {
       _item(context, Icons.palette_outlined, 'ظاهر برنامه', 'تاریک، روشن یا هماهنگ با سیستم', () => _themeDialog(context)),
       _item(context, Icons.delete_sweep_outlined, 'پاک کردن تاریخچه', 'حذف نتایج ذخیره‌شده قبلی', () => _clearHistory(context)),
       _item(context, Icons.route_rounded, 'روش اندازه‌گیری', 'هر عدد چگونه اندازه‌گیری می‌شود', () => _methodDialog(context)),
-      _item(context, Icons.info_outline_rounded, 'درباره NetScope', 'نسخه 2.0.0 • ابزار تشخیص شبکه', () => _about(context)),
+      _item(context, Icons.info_outline_rounded, 'درباره NetScope', 'نسخه 2.1.0 • ابزار تشخیص شبکه', () => _about(context)),
       Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: AppTheme.card(context), borderRadius: BorderRadius.circular(18)), child: Text('همه اندازه‌گیری‌ها روی همین دستگاه و اتصال فعلی انجام می‌شوند. برای IP عمومی و تست سرعت از سرویس Cloudflare استفاده می‌شود.', style: TextStyle(color: muted, fontSize: 11, height: 1.7))),
     ]));
   }
@@ -66,6 +66,9 @@ class SettingsPage extends StatelessWidget {
 • رهگیری DNS
 درخواست به 192.0.2.1 فرستاده می‌شود که نباید هیچ پاسخی بدهد.
 
+• DNS رمزنگاری‌شده
+DoH با اتصال مستقیم به IP (بدون SNI) و DoT با نام‌میزبان، مثل Private DNS اندروید. اگر DNS سیستم جعلی یا خراب باشد، همان سایت از طریق DoH دوباره بررسی می‌شود تا معلوم شود فقط DNS مسدود است یا اتصال هم.
+
 • تست سرعت
 چهار اتصال هم‌زمان به speed.cloudflare.com؛ ثانیه‌های آغازین کنار گذاشته می‌شوند.
 
@@ -81,7 +84,7 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
-  void _about(BuildContext context) => showAboutDialog(context: context, applicationName: 'NetScope', applicationVersion: '2.0.0', applicationLegalese: 'Android-first DNS & Network Diagnostics', children: const [SizedBox(height: 12), Directionality(textDirection: TextDirection.rtl, child: Text('''NetScope یک ابزار متن‌باز برای سنجش DNS، پایداری شبکه و قابلیت اتصال است. این پروژه برای ارائه یک تصویر شفاف و قابل‌اندازه‌گیری از وضعیت اتصال کاربر ساخته شده است.
+  void _about(BuildContext context) => showAboutDialog(context: context, applicationName: 'NetScope', applicationVersion: '2.1.0', applicationLegalese: 'Android-first DNS & Network Diagnostics', children: const [SizedBox(height: 12), Directionality(textDirection: TextDirection.rtl, child: Text('''NetScope یک ابزار متن‌باز برای سنجش DNS، پایداری شبکه و قابلیت اتصال است. این پروژه برای ارائه یک تصویر شفاف و قابل‌اندازه‌گیری از وضعیت اتصال کاربر ساخته شده است.
 
 ساخته‌شده با ❤️ توسط Gtrezabrm''', textAlign: TextAlign.right))]);
 }

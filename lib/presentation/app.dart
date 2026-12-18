@@ -15,6 +15,7 @@ class NetScopeApp extends StatelessWidget {
     darkTheme: AppTheme.dark(),
     themeMode: themeMode,
     locale: const Locale('fa'),
+    builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
     home: Directionality(textDirection: TextDirection.rtl, child: AppShell(themeMode: themeMode, onThemeChanged: onThemeChanged)),
   );
 }

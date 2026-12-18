@@ -19,15 +19,18 @@ String pingLabel(PingStats? p) {
 String yesNo(bool? v) => v == null ? 'اندازه‌گیری نشد' : (v ? 'بله' : 'خیر');
 
 /// Label/value rows shared by the screen and the copyable report.
-List<(String, String)> connectionRows(Snapshot s) {
+const _hidden = 'حذف‌شده از گزارش';
+
+List<(String, String)> connectionRows(Snapshot s, {bool includeIp = true}) {
   final n = s.network;
   final id = s.identity;
   return [
     ('نوع شبکه', n.vpn ? '${n.transport} + VPN' : n.transport),
-    ('IP عمومی', id == null ? 'دریافت نشد' : '${id.ip}${id.country == null ? '' : ' (${id.country})'}${id.warp ? ' • WARP' : ''}'),
+    ('IP عمومی', !includeIp ? _hidden : id == null ? 'دریافت نشد' : '${id.ip}${id.country == null ? '' : ' (${id.country})'}${id.warp ? ' • WARP' : ''}'),
+    ('کشور IP', id?.country ?? '—'),
     ('سرور Cloudflare', id?.edge ?? '—'),
-    ('IP محلی', n.ipv4 ?? '—'),
-    ('مودم / Gateway', n.gateway ?? '—'),
+    ('IP محلی', includeIp ? (n.ipv4 ?? '—') : _hidden),
+    ('مودم / Gateway', includeIp ? (n.gateway ?? '—') : _hidden),
     ('DNS سیستم', n.dnsServers.isEmpty ? '—' : n.dnsLabel),
     ('Private DNS', n.privateDns ?? 'غیرفعال'),
     ('پینگ مودم', pingLabel(s.gatewayPing)),
@@ -41,7 +44,12 @@ List<(String, String)> connectionRows(Snapshot s) {
   ];
 }
 
-String buildReport(Snapshot s, List<Finding> findings) {
+List<(String, String)> encryptedDnsRows(Snapshot s) => [
+      for (final e in s.encryptedDns)
+        ('${e.kind} ${e.provider}', e.ok ? 'در دسترس (${e.ms} ms)' : 'ناموفق${e.note == null ? '' : ' — ${e.note}'}'),
+    ];
+
+String buildReport(Snapshot s, List<Finding> findings, {bool includeIp = true}) {
   final b = StringBuffer('گزارش NetScope — ${s.takenAt.toIso8601String()}\n\n');
   for (final f in findings) {
     b.writeln('• ${f.title}: ${f.evidence}');
@@ -50,12 +58,17 @@ String buildReport(Snapshot s, List<Finding> findings) {
     }
   }
   b.writeln();
-  for (final (label, value) in connectionRows(s)) {
+  for (final (label, value) in connectionRows(s, includeIp: includeIp)) {
+    b.writeln('$label: $value');
+  }
+  for (final (label, value) in encryptedDnsRows(s)) {
     b.writeln('$label: $value');
   }
   b.writeln();
   for (final site in s.sites) {
-    b.writeln('${site.name} (${site.host}): ${stageLabel(site.stage)}${site.ip == null ? '' : ' • ${site.ip}'}');
+    // Forged or resolved site addresses are public data, not the user's IP.
+    final doh = site.dohReachable == null ? '' : (site.dohReachable! ? ' • با DoH باز می‌شود' : ' • با DoH هم باز نمی‌شود');
+    b.writeln('${site.name} (${site.host}): ${stageLabel(site.stage)}${site.ip == null ? '' : ' • ${site.ip}'}$doh');
   }
   return b.toString();
 }

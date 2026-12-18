@@ -9,7 +9,11 @@ class SpeedResult {
   final double? idleMs;
   final double? loadedMs;
   final int bytesUsed;
-  const SpeedResult({this.downloadMbps, this.uploadMbps, this.idleMs, this.loadedMs, required this.bytesUsed});
+  /// Download rate per half second, used to spot a slowdown mid-transfer.
+  final List<double> downSeries;
+  const SpeedResult({this.downloadMbps, this.uploadMbps, this.idleMs, this.loadedMs, required this.bytesUsed, this.downSeries = const []});
+
+  bool get throttled => detectThrottle(downSeries);
 
   /// Extra delay while the link is busy (bufferbloat).
   double? get bloatMs => idleMs == null || loadedMs == null ? null : max(0.0, loadedMs! - idleMs!);
@@ -20,6 +24,16 @@ double? median(List<double> values) {
   final s = [...values]..sort();
   final m = s.length ~/ 2;
   return s.length.isOdd ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+/// True when a transfer starts fast and then collapses. Reported for Iran as
+/// "stealth throttling" after the first few packets of a flow; short tests
+/// miss it. Needs at least 4 seconds of samples.
+bool detectThrottle(List<double> series) {
+  if (series.length < 8) return false;
+  final early = series.take(3).reduce((a, b) => a + b) / 3;
+  final late = series.skip(series.length - 4).reduce((a, b) => a + b) / 4;
+  return early >= 1.0 && late < early * 0.35;
 }
 
 double mbps(int bytes, Duration time) => time.inMicroseconds <= 0 ? 0 : bytes * 8 / time.inMicroseconds;
@@ -74,12 +88,14 @@ class SpeedTest {
     return out;
   }
 
-  Future<double?> _transfer(bool upload, void Function(double mbps) onLive) async {
+  Future<({double? mbps, List<double> series})> _transfer(bool upload, void Function(double mbps) onLive) async {
     final client = _client();
     final watch = Stopwatch()..start();
     var counted = 0;
     var running = true;
     var lastCounted = Duration.zero;
+    final series = <double>[];
+    var prevCounted = 0;
     final chunk = Uint8List(64 * 1024);
 
     void count(int bytes) {
@@ -122,7 +138,11 @@ class SpeedTest {
     }
 
     final ticker = Timer.periodic(const Duration(milliseconds: 500), (_) {
-      if (watch.elapsed > _warmup) onLive(mbps(counted, watch.elapsed - _warmup));
+      if (watch.elapsed > _warmup) {
+        onLive(mbps(counted, watch.elapsed - _warmup));
+        series.add((counted - prevCounted) * 8 / 0.5 / 1000000);
+        prevCounted = counted;
+      }
     });
     final workers = Future.wait(List.generate(4, (_) => worker()));
     await Future.any<void>([workers, Future<void>.delayed(_phase)]);
@@ -134,7 +154,7 @@ class SpeedTest {
     ticker.cancel();
     client.close(force: true);
     await workers;
-    return total == 0 ? null : mbps(total, measured);
+    return (mbps: total == 0 ? null : mbps(total, measured), series: series);
   }
 
   Future<SpeedResult> run({required void Function(String phase, double? live) onUpdate}) async {
@@ -149,16 +169,17 @@ class SpeedTest {
       onUpdate('دانلود', null);
       var downloading = true;
       final loadedFuture = _samplePings(() => downloading);
-      final down = await _transfer(false, (v) => onUpdate('دانلود', v));
+      final downResult = await _transfer(false, (v) => onUpdate('دانلود', v));
+      final down = downResult.mbps;
       downloading = false;
       final loaded = await loadedFuture;
 
       double? up;
       if (!_cancelled) {
         onUpdate('آپلود', null);
-        up = await _transfer(true, (v) => onUpdate('آپلود', v));
+        up = (await _transfer(true, (v) => onUpdate('آپلود', v))).mbps;
       }
-      return SpeedResult(downloadMbps: down, uploadMbps: up, idleMs: median(idle), loadedMs: median(loaded), bytesUsed: _used);
+      return SpeedResult(downloadMbps: down, uploadMbps: up, idleMs: median(idle), loadedMs: median(loaded), bytesUsed: _used, downSeries: downResult.series);
     } finally {
       for (final c in _clients) {
         c.close(force: true);

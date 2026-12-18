@@ -26,6 +26,7 @@ class _DiagnosePageState extends State<DiagnosePage> {
   final _port = TextEditingController(text: '443');
   String? _portResult;
   bool _checkingPort = false;
+  bool _includeIp = false;
 
   @override
   void dispose() {
@@ -62,7 +63,7 @@ class _DiagnosePageState extends State<DiagnosePage> {
     if (!mounted) return;
     setState(() {
       _checkingPort = false;
-      _portResult = ms == null ? 'اتصال TCP به $host:$port برقرار نشد.' : 'اتصال TCP به $host:$port در $ms ms برقرار شد.';
+      _portResult = ms == null ? 'اتصال TCP به \u2066$host:$port\u2069 برقرار نشد.' : 'اتصال TCP به \u2066$host:$port\u2069 در $ms ms برقرار شد.';
     });
   }
 
@@ -95,6 +96,34 @@ class _DiagnosePageState extends State<DiagnosePage> {
             _sites('سایت‌های داخلی', s.group(TargetGroup.domestic)),
             _sites('مسیر بین‌المللی', s.group(TargetGroup.international)),
             _sites('سرویس‌های پرکاربرد', s.group(TargetGroup.restricted)),
+            if (s.encryptedDns.isNotEmpty)
+              Panel(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('DNS رمزنگاری‌شده', style: TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text('Private DNS اندروید فقط DoT دارد؛ DoH را در مرورگر وارد کن.', style: TextStyle(color: AppTheme.muted(context), fontSize: 10)),
+                  const SizedBox(height: 6),
+                  for (final e in s.encryptedDns)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(children: [
+                        Icon(e.ok ? Icons.check_circle_rounded : Icons.cancel_rounded, size: 18, color: e.ok ? AppTheme.success : AppTheme.danger),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text('${e.kind} ${e.provider}', style: const TextStyle(fontSize: 12))),
+                        if (e.ok)
+                          InkWell(
+                            onTap: () async {
+                              await Clipboard.setData(ClipboardData(text: e.hint));
+                              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('کپی شد: ${e.hint}')));
+                            },
+                            child: Text('${e.hint}  📋', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 10)),
+                          )
+                        else
+                          Text(e.note ?? '', style: TextStyle(color: AppTheme.muted(context), fontSize: 10)),
+                      ]),
+                    ),
+                ]),
+              ),
             Panel(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('مشخصات اتصال', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -103,10 +132,17 @@ class _DiagnosePageState extends State<DiagnosePage> {
               ]),
             ),
           ],
+          CheckboxListTile(
+            value: _includeIp,
+            onChanged: (v) => setState(() => _includeIp = v ?? false),
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('IP عمومی و محلی در گزارش باشد', style: TextStyle(fontSize: 12)),
+          ),
           OutlinedButton.icon(
             onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: buildReport(s, _findings)));
-              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('گزارش کپی شد (شامل IP عمومی تو است).')));
+              await Clipboard.setData(ClipboardData(text: buildReport(s, _findings, includeIp: _includeIp)));
+              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_includeIp ? 'گزارش کپی شد (شامل IP تو است).' : 'گزارش کپی شد (بدون IP تو).')));
             },
             icon: const Icon(Icons.copy_all_rounded),
             label: const Text('کپی گزارش کامل'),
@@ -165,7 +201,7 @@ class _DiagnosePageState extends State<DiagnosePage> {
                 const SizedBox(width: 8),
                 Expanded(child: Text(site.name, style: const TextStyle(fontSize: 12))),
                 Text(
-                  site.ok ? 'DNS ${site.dnsMs} • TCP ${site.tcpMs} • TLS ${site.tlsMs} ms' : stageLabel(site.stage),
+                  site.ok ? 'DNS ${site.dnsMs} • TCP ${site.tcpMs} • TLS ${site.tlsMs} ms' : site.dohReachable == true ? '${stageLabel(site.stage)} • با DoH باز می‌شود' : stageLabel(site.stage),
                   textDirection: site.ok ? TextDirection.ltr : TextDirection.rtl,
                   style: TextStyle(color: AppTheme.muted(context), fontSize: 10),
                 ),

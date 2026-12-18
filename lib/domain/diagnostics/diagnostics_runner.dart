@@ -32,31 +32,41 @@ class DiagnosticsRunner {
     final sites = await Future.wait(diagnosticTargets.map((t) => checkSite(t.name, t.host, t.group)));
 
     step('بررسی مسیر مستقیم و DNS', 0.40);
-    final raw = await Future.wait([tcpConnectMs('1.1.1.1', 443), tcpConnectMs('8.8.8.8', 443)]);
-    final udp = await Future.wait([probeDns('1.1.1.1'), probeDns('8.8.8.8')]);
+    // A TUN-based VPN answers raw TCP/UDP probes to any address itself, so
+    // those results would describe the tunnel, not the network.
+    final direct = !network.vpn;
+    final raw = direct ? await Future.wait([tcpConnectMs('1.1.1.1', 443), tcpConnectMs('8.8.8.8', 443)]) : null;
+    final udp = direct ? await Future.wait([probeDns('1.1.1.1'), probeDns('8.8.8.8')]) : null;
     // 192.0.2.1 is reserved for documentation: any reply is forged en route.
-    final phantom = await probeDns('192.0.2.1');
+    final phantom = direct ? await probeDns('192.0.2.1') : null;
     final ipv6 = await tcpConnectMs('2606:4700:4700::1111', 443);
+    step('بررسی DNS رمزنگاری‌شده', 0.52);
+    final encrypted = await checkEncryptedDns();
     final identity = await readPublicIdentity();
 
     step('پینگ مودم و اینترنت', 0.60);
     final gateway = network.gateway;
     final gatewayPing = gateway == null || network.vpn || network.transport != 'Wi‑Fi' ? null : await ping(gateway);
-    var internetPing = await ping('1.1.1.1', count: 15);
-    if (internetPing == null || !internetPing.answered) internetPing = await ping('8.8.8.8', count: 15);
+    var pingHost = '1.1.1.1';
+    var internetPing = await ping(pingHost, count: 15);
+    if (internetPing == null || !internetPing.answered) {
+      pingHost = '8.8.8.8';
+      internetPing = await ping(pingHost, count: 15);
+    }
 
     step('اندازه‌گیری MTU', 0.82);
-    final mtu = internetPing != null && internetPing.answered ? await discoverPathMtu('1.1.1.1') : null;
+    final mtu = internetPing != null && internetPing.answered ? await discoverPathMtu(pingHost) : null;
 
     step('جمع‌بندی', 1);
     return Snapshot(
       network: network,
       sites: sites,
       takenAt: DateTime.now(),
-      rawIpReachable: raw.any((e) => e != null),
-      udpDnsWorks: udp.any((e) => e.status == DnsTestStatus.success),
+      encryptedDns: encrypted,
+      rawIpReachable: raw?.any((e) => e != null),
+      udpDnsWorks: udp?.any((e) => e.status == DnsTestStatus.success),
       // A timeout is the expected result; any DNS reply means interception.
-      dnsIntercepted: phantom.status == DnsTestStatus.success || (phantom.error?.startsWith('DNS response') ?? false) || phantom.error == 'Empty DNS answer',
+      dnsIntercepted: phantom == null ? null : (phantom.status == DnsTestStatus.success || (phantom.error?.startsWith('DNS response') ?? false) || phantom.error == 'Empty DNS answer'),
       ipv6Reachable: ipv6 != null,
       gatewayPing: gatewayPing,
       internetPing: internetPing,

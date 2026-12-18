@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'report_text.dart';
 
 /// Turns raw measurements into findings. Pure logic: every finding must be
 /// backed by a measurement, and uncertain causes are worded as likely.
@@ -24,8 +25,11 @@ List<Finding> diagnose(Snapshot s) {
   final international = s.group(TargetGroup.international).toList();
   final restricted = s.group(TargetGroup.restricted).toList();
   final domesticUp = domestic.any((e) => e.ok);
-  final internationalUp = international.any((e) => e.ok) || s.rawIpReachable == true;
-  final anythingUp = domesticUp || internationalUp || restricted.any((e) => e.ok);
+  // Only completed TLS handshakes count: a raw TCP connect can succeed while
+  // DPI kills the TLS connection that follows.
+  final internationalUp = international.any((e) => e.ok) || restricted.any((e) => e.ok);
+  final anythingUp = domesticUp || internationalUp || s.rawIpReachable == true;
+  final intlDnsOnly = international.isNotEmpty && international.every((e) => e.stage == SiteStage.dns || e.stage == SiteStage.poisoned);
 
   final gw = s.gatewayPing;
   if (gw != null && gw.answered && (gw.lossPercent >= 20 || (gw.avgMs ?? 0) > 30)) {
@@ -47,35 +51,84 @@ List<Finding> diagnose(Snapshot s) {
       'اگر VPN روشن است، خاموشش کن و دوباره تست بگیر.',
       'اگر ادامه داشت با پشتیبانی اپراتور تماس بگیر.',
     ]));
-  } else if (domesticUp && !internationalUp) {
-    out.add(const Finding(Severity.critical, 'فقط سایت‌های داخلی در دسترس‌اند', 'مقصدهای داخلی پاسخ دادند ولی هیچ مسیر بین‌المللی برقرار نشد.', [
+  } else if (domesticUp && !internationalUp && !intlDnsOnly) {
+    out.add(const Finding(Severity.critical, 'فقط سایت‌های داخلی در دسترس‌اند', 'مقصدهای داخلی پاسخ دادند ولی اتصال امن به هیچ سایت بین‌المللی کامل نشد.', [
       'احتمالاً اختلال یا محدودیت در مسیر بین‌الملل است و تغییر DNS آن را حل نمی‌کند.',
       'یک اپراتور دیگر را امتحان کن تا مشخص شود مشکل فقط از این سرویس‌دهنده است یا نه.',
+    ]));
+  }
+  if (international.isNotEmpty && international.every((e) => e.stage == SiteStage.tcp)) {
+    out.add(const Finding(Severity.warning, 'اتصال به IP سایت‌های خارجی بریده می‌شود', 'DNS درست جواب داد ولی اتصال TCP به هیچ‌کدام از مقصدهای بین‌المللی برقرار نشد.', [
+      'این الگو یعنی مسدودسازی در سطح IP یا مسیر است؛ تغییر DNS کمکی نمی‌کند.',
     ]));
   }
 
   final dnsBroken = s.sites.where((e) => e.stage == SiteStage.dns).length;
   if (s.rawIpReachable == true && s.sites.isNotEmpty && dnsBroken * 2 > s.sites.length) {
     out.add(Finding(Severity.critical, 'مشکل از DNS است', 'اتصال مستقیم به IP برقرار است ولی نام $dnsBroken مقصد ترجمه نشد.', const [
-      'در بخش «تست DNS» سریع‌ترین گزینه پایدار را پیدا کن و در تنظیمات شبکه قرار بده.',
+      'در بخش «تست DNS» سریع‌ترین گزینه پایدار را پیدا کن.',
       'اگر Private DNS روشن است، آن را موقتاً روی خودکار یا خاموش بگذار.',
     ]));
   }
+
+  // DNS tampering, and whether encrypted DNS gets around it.
+  final dnsBlocked = s.sites.where((e) => e.stage == SiteStage.poisoned || e.stage == SiteStage.dns).toList();
   final poisoned = s.sites.where((e) => e.stage == SiteStage.poisoned).toList();
+  final dohWorks = s.encryptedDns.any((e) => e.kind == 'DoH' && e.ok);
+  final dotWorks = s.encryptedDns.any((e) => e.kind == 'DoT' && e.ok);
   if (poisoned.isNotEmpty) {
-    out.add(Finding(Severity.warning, 'پاسخ DNS دستکاری می‌شود', '${poisoned.map((e) => '${e.name} ← ${e.ip}').join('، ')} (نشانی داخلی به‌جای نشانی واقعی)', const [
-      'از Private DNS (تنظیمات Android ← شبکه ← Private DNS) استفاده کن.',
+    final names = poisoned.map((e) => '${e.name} ← ${e.ip}').join('، ');
+    final googleStatic = poisoned.any((e) => e.ip == '216.239.38.120');
+    out.add(Finding(
+      Severity.warning,
+      'پاسخ DNS دستکاری می‌شود',
+      '$names. این‌ها نشانی‌های جعلی شناخته‌شده در ایران‌اند${googleStatic ? ' (۲۱۶.۲۳۹.۳۸.۱۲۰ نشانی تزریق‌شده برای دامنه‌های گوگل است؛ اگر شبکه‌ات SafeSearch اجباری ندارد، یعنی دست‌کاری)' : ''}.',
+      [
+        if (dohWorks) 'DNS امن را در مرورگر روشن کن (Chrome یا Firefox ← Secure DNS ← سفارشی) و یکی از نشانی‌های DoH بخش «DNS رمزنگاری‌شده» را بگذار.',
+        if (dotWorks) 'در Android: تنظیمات ← شبکه ← Private DNS و نام‌میزبان یکی از ارائه‌دهنده‌های DoT در دسترس را وارد کن.',
+        if (!dohWorks && !dotWorks) 'DNS رمزنگاری‌شده هم در دسترس نبود؛ برای این سایت‌ها فقط ابزار عبور از فیلتر کمک می‌کند.',
+      ],
+    ));
+  }
+  final fixable = dnsBlocked.where((e) => e.dohReachable == true).toList();
+  final deeper = dnsBlocked.where((e) => e.dohReachable == false).toList();
+  if (fixable.isNotEmpty) {
+    out.add(Finding(Severity.info, 'با DNS رمزنگاری‌شده به این سایت‌ها می‌رسی', fixable.map((e) => e.name).join('، '), const [
+      'مسدودسازی آن‌ها فقط در DNS بود و اتصال بعد از گرفتن IP درست کار کرد.',
+    ]));
+  }
+  if (deeper.isNotEmpty) {
+    out.add(Finding(Severity.warning, 'مسدودسازی فقط DNS نیست', '${deeper.map((e) => e.name).join('، ')}: حتی با IP درست از DoH هم اتصال امن کامل نشد.', const [
+      'علاوه بر DNS، IP یا نام سایت (SNI) هم مسدود است و تغییر DNS به‌تنهایی کافی نیست.',
     ]));
   }
   if (s.dnsIntercepted == true) {
     out.add(const Finding(Severity.warning, 'درخواست‌های DNS در مسیر رهگیری می‌شوند', 'به نشانی‌ای که هیچ سرور DNS ندارد (192.0.2.1) پاسخ رسید.', [
       'تغییر DNS معمولی احتمالاً بی‌اثر است، چون شبکه درخواست‌ها را خودش جواب می‌دهد.',
-      'Private DNS (رمزنگاری‌شده) را امتحان کن.',
+      'DNS رمزنگاری‌شده را امتحان کن.',
     ]));
-  } else if (s.udpDnsWorks == false && anythingUp && dnsBroken > 0) {
+  } else if (s.udpDnsWorks == false && anythingUp && dnsBlocked.isNotEmpty) {
     out.add(const Finding(Severity.warning, 'DNS مستقیم روی UDP/53 پاسخ نمی‌دهد', 'درخواست به 1.1.1.1 و 8.8.8.8 بی‌پاسخ ماند.', [
-      'از DNSهای داخلی یا Private DNS استفاده کن و در بخش «تست DNS» مقایسه بگیر.',
+      'از DNS رمزنگاری‌شده استفاده کن و در بخش «تست DNS» مقایسه بگیر.',
     ]));
+  }
+
+  // Encrypted DNS: Android's Private DNS only speaks DoT, which is often
+  // blocked where DoH still works.
+  if (s.encryptedDns.isNotEmpty && anythingUp) {
+    if (!dohWorks && !dotWorks) {
+      out.add(const Finding(Severity.warning, 'DNS رمزنگاری‌شده مسدود است', 'هیچ‌یک از DoH و DoT برای Cloudflare، Google و Quad9 جواب نداد.', [
+        'تنها راه پوشاندن DNS، عبور کل ترافیک از یک ابزار عبور از فیلتر است.',
+      ]));
+    } else if (dohWorks && !dotWorks) {
+      out.add(const Finding(Severity.info, 'Private DNS اندروید (DoT) جواب نمی‌دهد، DoH در دسترس است', 'پورت ۸۵۳ احتمالاً مسدود است.', [
+        'به‌جای Private DNS، DNS امن مرورگر (DoH) را روشن کن.',
+      ]));
+    } else if (!dohWorks && dotWorks) {
+      out.add(const Finding(Severity.info, 'DoH مسدود ولی DoT باز است', 'Private DNS اندروید می‌تواند کار کند.', [
+        'نام‌میزبان یکی از DoTهای در دسترس را در Private DNS بگذار.',
+      ]));
+    }
   }
 
   final interfered = s.sites.where((e) => e.stage == SiteStage.tls).toList();
@@ -119,8 +172,10 @@ List<Finding> diagnose(Snapshot s) {
 
   final slow = s.sites.where((e) => e.stage == SiteStage.timeout).toList();
   if (slow.isNotEmpty) {
-    out.add(Finding(Severity.info, 'پاسخ بعضی سایت‌ها خیلی کند بود', '${slow.map((e) => e.name).join('، ')}: TLS در مهلت تست کامل نشد.', const [
-      'علت می‌تواند کندی خط یا اختلال در مسیر باشد؛ دوباره تست بگیر.',
+    final many = slow.length >= 2;
+    out.add(Finding(many ? Severity.warning : Severity.info, many ? 'TLS چند سایت بی‌پاسخ می‌ماند' : 'TLS یک سایت بی‌پاسخ ماند', '${slow.map((e) => e.name).join('، ')}: اتصال TCP برقرار شد ولی بعد از دو تلاش پاسخ TLS نیامد.', const [
+      'یا خط خیلی کند است یا اتصال امن در مسیر بی‌صدا حذف می‌شود (در بعضی اپراتورها گزارش شده).',
+      'تست را روی شبکه دیگری هم بگیر تا مشخص شود.',
     ]));
   }
 
@@ -131,11 +186,18 @@ List<Finding> diagnose(Snapshot s) {
     ]));
   }
   if (n.vpn) {
-    out.add(const Finding(Severity.info, 'VPN روشن است', 'همه نتایج مربوط به مسیر VPN است، نه اینترنت مستقیم تو.', ['برای عیب‌یابی خط اصلی، VPN را خاموش کن.']));
+    out.add(const Finding(Severity.info, 'VPN روشن است', 'همه نتایج مربوط به مسیر VPN است و بررسی مستقیم IP و DNS انجام نشد.', ['برای عیب‌یابی خط اصلی، VPN را خاموش کن و دوباره تست بگیر.']));
   }
 
   if (!out.any((f) => f.severity == Severity.critical || f.severity == Severity.warning)) {
-    out.insert(0, const Finding(Severity.good, 'مشکل مهمی پیدا نشد', 'بررسی‌های انجام‌شده در این لحظه سالم بودند.'));
+    final failing = [...domestic, ...international].where((e) => !e.ok).toList();
+    if (failing.isNotEmpty) {
+      out.add(Finding(Severity.warning, 'بعضی سایت‌ها باز نمی‌شوند', failing.map((e) => '${e.name}: ${stageLabel(e.stage)}').join('، '), const [
+        'دوباره تست بگیر؛ اگر تکرار شد، مشکل از مسیر یا خود سایت است.',
+      ]));
+    } else {
+      out.insert(0, const Finding(Severity.good, 'مشکل مهمی پیدا نشد', 'بررسی‌های انجام‌شده در این لحظه سالم بودند.'));
+    }
   }
   out.sort((a, b) => a.severity.index.compareTo(b.severity.index));
   return out;

@@ -7,6 +7,11 @@ import '../../domain/diagnostics/models.dart';
 
 const _timeout = Duration(seconds: 5);
 
+/// Static addresses that Iranian DNS injectors are documented to return
+/// (IRBlock, USENIX Security 2025; Lange, FOCI 2025). The last one is the
+/// Google SafeSearch address injected for Google-related names.
+const knownInjectedIps = {'10.10.34.34', '10.10.34.35', '10.10.34.36', '216.239.38.120'};
+
 /// Private, loopback or null addresses returned for a public site indicate a
 /// tampered DNS answer.
 bool isBogusPublicAddress(String ip) {
@@ -17,6 +22,51 @@ bool isBogusPublicAddress(String ip) {
   return a == 10 || a == 127 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
 }
 
+bool looksInjected(String host, String ip) {
+  if (host.contains('forcesafesearch')) return false;
+  return knownInjectedIps.contains(ip) || isBogusPublicAddress(ip);
+}
+
+/// A records from a DNS-over-HTTPS JSON response.
+List<String> parseDohAnswer(String body) {
+  try {
+    final json = jsonDecode(body);
+    if (json is! Map) return const [];
+    final answers = json['Answer'];
+    if (answers is! List) return const [];
+    return [
+      for (final a in answers)
+        if (a is Map && a['type'] == 1 && a['data'] is String) a['data'] as String,
+    ];
+  } catch (_) {
+    return const [];
+  }
+}
+
+/// Resolves through DoH. The resolvers are addressed by IP, so no SNI is sent.
+Future<List<String>> dohLookup(String host) async {
+  final urls = [
+    Uri.https('1.1.1.1', '/dns-query', {'name': host, 'type': 'A'}),
+    Uri.https('8.8.8.8', '/resolve', {'name': host, 'type': 'A'}),
+  ];
+  for (final url in urls) {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+    try {
+      final request = await client.getUrl(url).timeout(const Duration(seconds: 4));
+      request.headers.set('accept', 'application/dns-json');
+      final response = await request.close().timeout(const Duration(seconds: 4));
+      final body = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 4));
+      final ips = parseDohAnswer(body).where((ip) => !looksInjected(host, ip)).toList();
+      if (ips.isNotEmpty) return ips;
+    } catch (_) {
+      // try the next provider
+    } finally {
+      client.close(force: true);
+    }
+  }
+  return const [];
+}
+
 Future<List<InternetAddress>> _lookup(String host) async {
   try {
     return await InternetAddress.lookup(host).timeout(_timeout);
@@ -25,11 +75,42 @@ Future<List<InternetAddress>> _lookup(String host) async {
   }
 }
 
-/// Walks DNS → TCP → TLS so the report shows exactly where access breaks.
-Future<SiteCheck> checkSite(String name, String host, TargetGroup group) async {
-  SiteCheck result(SiteStage stage, {String? ip, int? dns, int? tcp, int? tls}) =>
-      SiteCheck(name: name, host: host, group: group, stage: stage, ip: ip, dnsMs: dns, tcpMs: tcp, tlsMs: tls);
+Future<({SiteStage stage, int? tcp, int? tls})> _tcpTls(InternetAddress address, String host) async {
+  final watch = Stopwatch()..start();
+  Socket socket;
+  try {
+    socket = await Socket.connect(address, 443, timeout: _timeout);
+  } catch (_) {
+    return (stage: SiteStage.tcp, tcp: null, tls: null);
+  }
+  final tcpMs = watch.elapsedMilliseconds;
+  watch.reset();
+  try {
+    final secure = await SecureSocket.secure(socket, host: host).timeout(_timeout);
+    final tlsMs = watch.elapsedMilliseconds;
+    secure.destroy();
+    return (stage: SiteStage.ok, tcp: tcpMs, tls: tlsMs);
+  } on TimeoutException {
+    socket.destroy();
+    return (stage: SiteStage.timeout, tcp: tcpMs, tls: null);
+  } catch (e) {
+    socket.destroy();
+    return (stage: e.toString().contains('CERTIFICATE') ? SiteStage.certificate : SiteStage.tls, tcp: tcpMs, tls: null);
+  }
+}
 
+/// A silent TLS timeout is retried once so a single slow handshake is not
+/// reported as a block.
+Future<({SiteStage stage, int? tcp, int? tls})> _tcpTlsRetry(InternetAddress address, String host) async {
+  var r = await _tcpTls(address, host);
+  if (r.stage == SiteStage.timeout) r = await _tcpTls(address, host);
+  return r;
+}
+
+/// Walks DNS → TCP → TLS so the report shows exactly where access breaks.
+/// When the system resolver fails or returns a forged address, the site is
+/// retried through DoH to tell a DNS-only block from a deeper one.
+Future<SiteCheck> checkSite(String name, String host, TargetGroup group) async {
   final watch = Stopwatch()..start();
   var found = await _lookup(host);
   // One retry: parallel lookups on a slow resolver can time out once.
@@ -37,36 +118,74 @@ Future<SiteCheck> checkSite(String name, String host, TargetGroup group) async {
     watch.reset();
     found = await _lookup(host);
   }
-  if (found.isEmpty) return result(SiteStage.dns);
-  final address = found.firstWhere((a) => a.type == InternetAddressType.IPv4, orElse: () => found.first);
   final dnsMs = watch.elapsedMilliseconds;
-  final ip = address.address;
-  if (isBogusPublicAddress(ip)) return result(SiteStage.poisoned, ip: ip, dns: dnsMs);
+  final address = found.isEmpty ? null : found.firstWhere((a) => a.type == InternetAddressType.IPv4, orElse: () => found.first);
 
-  watch.reset();
-  Socket socket;
-  try {
-    socket = await Socket.connect(address, 443, timeout: _timeout);
-  } catch (_) {
-    return result(SiteStage.tcp, ip: ip, dns: dnsMs);
+  SiteCheck build(SiteStage stage, {String? ip, int? tcp, int? tls, String? dohIp, bool? dohOk}) => SiteCheck(
+        name: name, host: host, group: group, stage: stage, ip: ip, dnsMs: dnsMs, tcpMs: tcp, tlsMs: tls, dohIp: dohIp, dohReachable: dohOk,
+      );
+
+  if (address == null || looksInjected(host, address.address)) {
+    final stage = address == null ? SiteStage.dns : SiteStage.poisoned;
+    final doh = await dohLookup(host);
+    final dohAddress = doh.isEmpty ? null : InternetAddress.tryParse(doh.first);
+    if (dohAddress == null) return build(stage, ip: address?.address);
+    final r = await _tcpTlsRetry(dohAddress, host);
+    return build(stage, ip: address?.address, dohIp: dohAddress.address, dohOk: r.stage == SiteStage.ok);
   }
-  final tcpMs = watch.elapsedMilliseconds;
+  final r = await _tcpTlsRetry(address, host);
+  return build(r.stage, ip: address.address, tcp: r.tcp, tls: r.tls);
+}
 
-  watch.reset();
+Future<EncryptedDnsCheck> checkDoh(String provider, Uri url, String template) async {
+  final watch = Stopwatch()..start();
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+  EncryptedDnsCheck result(bool ok, [String? note]) =>
+      EncryptedDnsCheck(provider: provider, kind: 'DoH', ok: ok, ms: ok ? watch.elapsedMilliseconds : null, hint: template, note: note);
   try {
-    final secure = await SecureSocket.secure(socket, host: host).timeout(_timeout);
-    final tlsMs = watch.elapsedMilliseconds;
-    secure.destroy();
-    return result(SiteStage.ok, ip: ip, dns: dnsMs, tcp: tcpMs, tls: tlsMs);
-  } on TimeoutException {
-    socket.destroy();
-    return result(SiteStage.timeout, ip: ip, dns: dnsMs, tcp: tcpMs);
-  } catch (e) {
-    socket.destroy();
-    final stage = e.toString().contains('CERTIFICATE') ? SiteStage.certificate : SiteStage.tls;
-    return result(stage, ip: ip, dns: dnsMs, tcp: tcpMs);
+    final request = await client.getUrl(url).timeout(_timeout);
+    request.headers.set('accept', 'application/dns-json');
+    final response = await request.close().timeout(_timeout);
+    final body = await response.transform(utf8.decoder).join().timeout(_timeout);
+    final ok = response.statusCode == 200 && parseDohAnswer(body).isNotEmpty;
+    return result(ok, ok ? null : 'پاسخ معتبر نبود');
+  } on HandshakeException {
+    return result(false, 'TLS برقرار نشد');
+  } catch (_) {
+    return result(false, 'اتصال برقرار نشد');
+  } finally {
+    client.close(force: true);
   }
 }
+
+/// TLS to port 853 with the hostname as SNI, exactly what Android's
+/// "Private DNS" does.
+Future<EncryptedDnsCheck> checkDot(String provider, String ip, String hostname) async {
+  final watch = Stopwatch()..start();
+  Socket? socket;
+  EncryptedDnsCheck result(bool ok, [String? note]) =>
+      EncryptedDnsCheck(provider: provider, kind: 'DoT', ok: ok, ms: ok ? watch.elapsedMilliseconds : null, hint: hostname, note: note);
+  try {
+    socket = await Socket.connect(ip, 853, timeout: _timeout);
+    final secure = await SecureSocket.secure(socket, host: hostname).timeout(_timeout);
+    secure.destroy();
+    return result(true);
+  } on TimeoutException {
+    socket?.destroy();
+    return result(false, 'بی‌پاسخ');
+  } catch (_) {
+    socket?.destroy();
+    return result(false, 'مسدود یا ناموفق');
+  }
+}
+
+Future<List<EncryptedDnsCheck>> checkEncryptedDns() => Future.wait([
+      checkDoh('Cloudflare', Uri.https('1.1.1.1', '/dns-query', {'name': 'example.com', 'type': 'A'}), 'https://1.1.1.1/dns-query'),
+      checkDoh('Google', Uri.https('8.8.8.8', '/resolve', {'name': 'example.com', 'type': 'A'}), 'https://8.8.8.8/dns-query'),
+      checkDot('Cloudflare', '1.1.1.1', 'one.one.one.one'),
+      checkDot('Google', '8.8.8.8', 'dns.google'),
+      checkDot('Quad9', '9.9.9.9', 'dns.quad9.net'),
+    ]);
 
 Future<int?> tcpConnectMs(String host, int port) async {
   final watch = Stopwatch()..start();
