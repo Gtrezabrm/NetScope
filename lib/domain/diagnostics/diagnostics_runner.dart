@@ -39,7 +39,7 @@ class DiagnosticsRunner {
     final udp = direct ? await Future.wait([probeDns('1.1.1.1'), probeDns('8.8.8.8')]) : null;
     // 192.0.2.1 is reserved for documentation: any reply is forged en route.
     final phantom = direct ? await probeDns('192.0.2.1') : null;
-    final ipv6 = await tcpConnectMs('2606:4700:4700::1111', 443);
+    final ipv6 = direct ? await tcpConnectMs('2606:4700:4700::1111', 443) : null;
     step('بررسی DNS رمزنگاری‌شده', 0.52);
     final encrypted = await checkEncryptedDns();
     final identity = await readPublicIdentity();
@@ -55,7 +55,7 @@ class DiagnosticsRunner {
     }
 
     step('اندازه‌گیری MTU', 0.82);
-    final mtu = internetPing != null && internetPing.answered ? await discoverPathMtu(pingHost) : null;
+    final mtu = direct && internetPing != null && internetPing.answered ? await discoverPathMtu(pingHost) : null;
 
     step('جمع‌بندی', 1);
     return Snapshot(
@@ -67,7 +67,7 @@ class DiagnosticsRunner {
       udpDnsWorks: udp?.any((e) => e.status == DnsTestStatus.success),
       // A timeout is the expected result; any DNS reply means interception.
       dnsIntercepted: phantom == null ? null : (phantom.status == DnsTestStatus.success || (phantom.error?.startsWith('DNS response') ?? false) || phantom.error == 'Empty DNS answer'),
-      ipv6Reachable: ipv6 != null,
+      ipv6Reachable: direct ? ipv6 != null : null,
       gatewayPing: gatewayPing,
       internetPing: internetPing,
       pathMtu: mtu,

@@ -29,7 +29,10 @@ List<Finding> diagnose(Snapshot s) {
   // DPI kills the TLS connection that follows.
   final internationalUp = international.any((e) => e.ok) || restricted.any((e) => e.ok);
   final anythingUp = domesticUp || internationalUp || s.rawIpReachable == true;
-  final intlDnsOnly = international.isNotEmpty && international.every((e) => e.stage == SiteStage.dns || e.stage == SiteStage.poisoned);
+  // International failures are "just DNS" only if encrypted DNS got through.
+  final intlDnsOnly = international.isNotEmpty &&
+      international.every((e) => e.stage == SiteStage.dns || e.stage == SiteStage.poisoned) &&
+      international.any((e) => e.dohReachable == true);
 
   final gw = s.gatewayPing;
   if (gw != null && gw.answered && (gw.lossPercent >= 20 || (gw.avgMs ?? 0) > 30)) {
@@ -82,19 +85,26 @@ List<Finding> diagnose(Snapshot s) {
     out.add(Finding(
       Severity.warning,
       'پاسخ DNS دستکاری می‌شود',
-      '$names. این‌ها نشانی‌های جعلی شناخته‌شده در ایران‌اند${googleStatic ? ' (۲۱۶.۲۳۹.۳۸.۱۲۰ نشانی تزریق‌شده برای دامنه‌های گوگل است؛ اگر شبکه‌ات SafeSearch اجباری ندارد، یعنی دست‌کاری)' : ''}.',
+      '$names. پاسخ مشکوک است (نشانی خصوصی، یا از فهرست نشانی‌های تزریقی مستند‌شده در ایران، یا نشانی‌ای که با DoH نخواند)${googleStatic ? ' (۲۱۶.۲۳۹.۳۸.۱۲۰ نشانی تزریق‌شده برای دامنه‌های گوگل است؛ اگر شبکه‌ات SafeSearch اجباری ندارد، یعنی دست‌کاری)' : ''}.',
       [
-        if (dohWorks) 'DNS امن را در مرورگر روشن کن (Chrome یا Firefox ← Secure DNS ← سفارشی) و یکی از نشانی‌های DoH بخش «DNS رمزنگاری‌شده» را بگذار.',
-        if (dotWorks) 'در Android: تنظیمات ← شبکه ← Private DNS و نام‌میزبان یکی از ارائه‌دهنده‌های DoT در دسترس را وارد کن.',
+        if (dotWorks) 'برای همه برنامه‌ها: تنظیمات ← شبکه ← Private DNS و نام‌میزبان یکی از ارائه‌دهنده‌های DoT در دسترس را وارد کن.',
+        if (dohWorks) 'فقط برای مرورگر: Chrome یا Firefox ← Secure DNS ← سفارشی، و یکی از نشانی‌های DoH بخش «DNS رمزنگاری‌شده». برنامه‌های دیگر (مثل تلگرام) از آن استفاده نمی‌کنند.',
         if (!dohWorks && !dotWorks) 'DNS رمزنگاری‌شده هم در دسترس نبود؛ برای این سایت‌ها فقط ابزار عبور از فیلتر کمک می‌کند.',
       ],
     ));
+  }
+  final intlNoName = international.where((e) => (e.stage == SiteStage.dns || e.stage == SiteStage.poisoned) && e.dohReachable != true).toList();
+  if (intlNoName.isNotEmpty) {
+    out.add(Finding(Severity.warning, 'نام سایت‌های خارجی درست ترجمه نمی‌شود', '${intlNoName.map((e) => e.name).join('، ')}: DNS سیستم جواب نداد یا نشانی مشکوک داد و از راه DoH هم نتیجه‌ای نبود.', const [
+      'DNS رمزنگاری‌شده را در بخش پایین بررسی کن؛ اگر آن هم مسدود است، فقط ابزار عبور از فیلتر کمک می‌کند.',
+    ]));
   }
   final fixable = dnsBlocked.where((e) => e.dohReachable == true).toList();
   final deeper = dnsBlocked.where((e) => e.dohReachable == false).toList();
   if (fixable.isNotEmpty) {
     out.add(Finding(Severity.info, 'با DNS رمزنگاری‌شده به این سایت‌ها می‌رسی', fixable.map((e) => e.name).join('، '), const [
       'مسدودسازی آن‌ها فقط در DNS بود و اتصال بعد از گرفتن IP درست کار کرد.',
+      'این فقط برنامه‌هایی را درست می‌کند که از DNS امن استفاده کنند (Private DNS سیستم یا مرورگر).',
     ]));
   }
   if (deeper.isNotEmpty) {

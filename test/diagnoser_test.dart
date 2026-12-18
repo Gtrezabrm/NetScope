@@ -70,6 +70,7 @@ void moreTests() {
     expect(detectThrottle([10, 9, 8, 7, 1, 1, 1, 1]), isTrue);
     expect(detectThrottle([10, 9, 10, 9, 8, 9, 10, 9]), isFalse);
     expect(detectThrottle([10, 9]), isFalse);
+    expect(detectThrottle([10, 9, 8, 7, 0, 0, 0, 0]), isFalse);
   });
 
   test('closed international IPs are not reported healthy', () {

@@ -33,7 +33,9 @@ bool detectThrottle(List<double> series) {
   if (series.length < 8) return false;
   final early = series.take(3).reduce((a, b) => a + b) / 3;
   final late = series.skip(series.length - 4).reduce((a, b) => a + b) / 4;
-  return early >= 1.0 && late < early * 0.35;
+  // A rate of almost exactly zero means the link died (roaming, handover),
+  // which is an outage rather than throttling.
+  return early >= 1.0 && late > 0.005 && late < early * 0.35;
 }
 
 double mbps(int bytes, Duration time) => time.inMicroseconds <= 0 ? 0 : bytes * 8 / time.inMicroseconds;

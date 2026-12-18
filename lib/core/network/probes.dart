@@ -134,6 +134,17 @@ Future<SiteCheck> checkSite(String name, String host, TargetGroup group) async {
     return build(stage, ip: address?.address, dohIp: dohAddress.address, dohOk: r.stage == SiteStage.ok);
   }
   final r = await _tcpTlsRetry(address, host);
+  if (r.stage != SiteStage.ok) {
+    // A forged address that is not on any list still fails here. If DoH gives
+    // a different address that works, the system answer was the problem.
+    final doh = await dohLookup(host);
+    final alt = doh.where((ip) => ip != address.address).map(InternetAddress.tryParse).whereType<InternetAddress>().firstOrNull;
+    if (alt != null) {
+      final r2 = await _tcpTlsRetry(alt, host);
+      if (r2.stage == SiteStage.ok) return build(SiteStage.poisoned, ip: address.address, dohIp: alt.address, dohOk: true);
+      return build(r.stage, ip: address.address, tcp: r.tcp, tls: r.tls, dohIp: alt.address, dohOk: false);
+    }
+  }
   return build(r.stage, ip: address.address, tcp: r.tcp, tls: r.tls);
 }
 
