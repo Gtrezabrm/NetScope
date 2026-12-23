@@ -4,6 +4,8 @@ import '../../core/app_theme.dart';
 import '../../domain/models/dns_sample.dart';
 import '../../domain/models/dns_test_result.dart';
 import '../../domain/models/dns_server.dart';
+import '../../domain/services/results_csv.dart';
+import '../history_chart.dart';
 
 class ResultsPage extends StatefulWidget {
   final List<DnsTestResult> results;
@@ -63,6 +65,12 @@ class _ResultsPageState extends State<ResultsPage> {
           const SizedBox(height: 12),
           widget.header,
           if (widget.results.isNotEmpty) _summary(context),
+          if (widget.results.isNotEmpty)
+            TextButton.icon(
+              onPressed: () => _copyCsv(context),
+              icon: const Icon(Icons.table_view_rounded, size: 16),
+              label: const Text('کپی همه نتایج (CSV)'),
+            ),
           if (_compare.length >= 2) ...[
             const SizedBox(height: 12),
             _compareCard(context),
@@ -81,11 +89,23 @@ class _ResultsPageState extends State<ResultsPage> {
               style: AppTheme.displayStyle(size: 21, color: text),
             ),
             const SizedBox(height: 10),
+            HistoryChart(history: widget.history),
             ...widget.history.map((h) => _historyCard(context, h)),
           ],
         ],
       ),
     );
+  }
+
+  Future<void> _copyCsv(BuildContext context) async {
+    await Clipboard.setData(
+      ClipboardData(text: resultsToCsv(widget.results)),
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('CSV کپی شد.')));
+    }
   }
 
   Widget _summary(BuildContext context) {

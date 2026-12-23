@@ -18,6 +18,30 @@ Future<ServerSocket> fakeProxy(List<int> reply) async {
 }
 
 void main() {
+  test('DNS query through the proxy is parsed', () async {
+    final proxy = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    proxy.listen((client) {
+      client.done.ignore();
+      var step = 0;
+      client.listen((data) {
+        if (step == 0) {
+          client.add(const [5, 0]);
+        } else if (step == 1) {
+          client.add(const [5, 0, 0, 1, 0, 0, 0, 0, 0, 0]);
+        } else {
+          // Echo the query id with a one-answer response header.
+          client.add([0, 12, data[2], data[3], 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0]);
+        }
+        step++;
+      }, onError: (_) {});
+    });
+    expect(
+      await dnsViaSocks5('1.1.1.1', proxyPort: proxy.port),
+      greaterThanOrEqualTo(0),
+    );
+    await proxy.close();
+  });
+
   test('TLS handshake completes through the proxy', () async {
     final dir = await Directory.systemTemp.createTemp('socks');
     final made = await Process.run('openssl', [

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
+import '../core/network/dns_probe.dart';
 import '../core/network/probes.dart';
 import '../core/network/socks5.dart';
 import '../domain/diagnostics/diagnostics_runner.dart';
@@ -68,6 +69,26 @@ class _ProxyPanelState extends State<ProxyPanel> {
         )),
       );
     }
+    for (final server in const ['1.1.1.1', '8.8.8.8', '9.9.9.9']) {
+      final direct = await probeDns(server);
+      int? proxied;
+      try {
+        proxied = await dnsViaSocks5(server, proxyPort: port);
+      } catch (_) {
+        proxied = null;
+      }
+      if (!mounted) return;
+      final directText = direct.latencyMs == null
+          ? 'بی‌پاسخ'
+          : 'پاسخ (${direct.latencyMs} ms)';
+      setState(
+        () => _rows.add((
+          name: 'DNS $server',
+          direct: directText,
+          proxyMs: proxied,
+        )),
+      );
+    }
     if (mounted) setState(() => _running = false);
   }
 
@@ -82,7 +103,7 @@ class _ProxyPanelState extends State<ProxyPanel> {
         ),
         const SizedBox(height: 4),
         Text(
-          'برنامه تونل خودت را روشن کن (ترجیحاً در حالت فقط پراکسی) و پورت SOCKS آن را بده. اگر در حالت VPN باشد، ستون «مستقیم» هم از تونل می‌گذرد.',
+          'برای DNS، مستقیم با UDP و تونل با TCP سنجیده می‌شود. برنامه تونل خودت را روشن کن (ترجیحاً در حالت فقط پراکسی) و پورت SOCKS آن را بده. اگر در حالت VPN باشد، ستون «مستقیم» هم از تونل می‌گذرد.',
           style: TextStyle(
             color: AppTheme.muted(context),
             fontSize: 11,

@@ -35,7 +35,7 @@ Future<DnsProbeResult> probeDns(
     socket.readEventsEnabled = true;
 
     final transactionId = Random.secure().nextInt(65536);
-    final query = _buildQuery(transactionId, domain, ipv6 ? 0x001C : 0x0001);
+    final query = buildDnsQuery(transactionId, domain, ipv6 ? 0x001C : 0x0001);
 
     final completer = Completer<DnsProbeResult>();
     final stopwatch = Stopwatch();
@@ -143,7 +143,7 @@ Future<DnsProbeResult> probeDns(
   }
 }
 
-List<int> _buildQuery(int id, String domain, int qtype) {
+List<int> buildDnsQuery(int id, String domain, int qtype) {
   final bytes = <int>[
     (id >> 8) & 0xFF,
     id & 0xFF,
