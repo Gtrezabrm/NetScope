@@ -513,12 +513,13 @@ class _ResultsPageState extends State<ResultsPage> {
                         await Clipboard.setData(
                           ClipboardData(text: _buildReport(r)),
                         );
-                        if (context.mounted)
-                          { ScaffoldMessenger.of(context).showSnackBar(
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text('گزارش در کلیپ‌بورد کپی شد.'),
                             ),
-                          ); }
+                          );
+                        }
                       },
                       icon: const Icon(Icons.copy_rounded, size: 16),
                       label: const Text('کپی گزارش'),
@@ -553,10 +554,11 @@ class _ResultsPageState extends State<ResultsPage> {
     await Clipboard.setData(
       ClipboardData(text: '${server.primary}\n${server.secondary}'),
     );
-    if (context.mounted)
-      { ScaffoldMessenger.of(context).showSnackBar(
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Primary و Secondary کپی شدند.')),
-      ); }
+      );
+    }
   }
 
   String _buildReport(DnsTestResult r) {

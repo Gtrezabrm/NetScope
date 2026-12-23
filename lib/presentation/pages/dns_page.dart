@@ -166,12 +166,13 @@ class _DnsPageState extends State<DnsPage> {
                   await Clipboard.setData(
                     ClipboardData(text: '${dns.primary}\n${dns.secondary}'),
                   );
-                  if (mounted)
-                    { ScaffoldMessenger.of(context).showSnackBar(
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('Primary و Secondary کپی شدند.'),
                       ),
-                    ); }
+                    );
+                  }
                 },
                 icon: const Icon(Icons.copy_rounded, size: 19),
                 tooltip: 'کپی DNS',
@@ -302,10 +303,11 @@ class _DnsPageState extends State<DnsPage> {
     secondary.dispose();
     primaryV6.dispose();
     secondaryV6.dispose();
-    if (result == true && context.mounted)
-      { ScaffoldMessenger.of(
+    if (result == true && context.mounted) {
+      ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('DNS با موفقیت اضافه شد.'))); }
+      ).showSnackBar(const SnackBar(content: Text('DNS با موفقیت اضافه شد.')));
+    }
   }
 
   String? _validIp(String? value) {

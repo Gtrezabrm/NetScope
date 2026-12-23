@@ -32,8 +32,9 @@ Future<int> tlsViaSocks5(
     final reader = _Reader(socket);
     socket.write(const [5, 1, 0]); // version 5, one method: no auth
     final method = await reader.read(2).timeout(timeout);
-    if (method[0] != 5 || method[1] != 0)
-      { throw const SocksException('پراکسی SOCKS5 بدون رمز نیست'); }
+    if (method[0] != 5 || method[1] != 0) {
+      throw const SocksException('پراکسی SOCKS5 بدون رمز نیست');
+    }
 
     final name = utf8.encode(host);
     socket.write([
@@ -47,8 +48,9 @@ Future<int> tlsViaSocks5(
       targetPort & 0xFF,
     ]);
     final head = await reader.read(4).timeout(timeout);
-    if (head[1] != 0)
-      { throw SocksException('پراکسی به مقصد وصل نشد (کد ${head[1]})'); }
+    if (head[1] != 0) {
+      throw SocksException('پراکسی به مقصد وصل نشد (کد ${head[1]})');
+    }
     final addressLength = switch (head[3]) {
       1 => 4,
       4 => 16,

@@ -45,11 +45,12 @@ class _DiagnosePageState extends State<DiagnosePage> {
     try {
       final snapshot = await const DiagnosticsRunner().run(
         onProgress: (s, p) {
-          if (mounted)
-            { setState(() {
+          if (mounted) {
+            setState(() {
               _step = s;
               _progress = p;
-            }); }
+            });
+          }
         },
       );
       if (!mounted) return;
@@ -58,10 +59,11 @@ class _DiagnosePageState extends State<DiagnosePage> {
         _findings = diagnose(snapshot);
       });
     } catch (e) {
-      if (mounted)
-        { ScaffoldMessenger.of(
+      if (mounted) {
+        ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('عیب‌یابی کامل نشد: $e'))); }
+        ).showSnackBar(SnackBar(content: Text('عیب‌یابی کامل نشد: $e')));
+      }
     } finally {
       if (mounted) setState(() => _running = false);
     }
@@ -193,14 +195,15 @@ class _DiagnosePageState extends State<DiagnosePage> {
                                     await Clipboard.setData(
                                       ClipboardData(text: e.hint),
                                     );
-                                    if (context.mounted)
-                                      { ScaffoldMessenger.of(
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(
                                         context,
                                       ).showSnackBar(
                                         SnackBar(
                                           content: Text('کپی شد: ${e.hint}'),
                                         ),
-                                      ); }
+                                      );
+                                    }
                                   },
                                   child: Text(
                                     '${e.hint}  📋',
@@ -254,8 +257,8 @@ class _DiagnosePageState extends State<DiagnosePage> {
                     text: buildReport(s, _findings, includeIp: _includeIp),
                   ),
                 );
-                if (context.mounted)
-                  { ScaffoldMessenger.of(context).showSnackBar(
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
                         _includeIp
@@ -263,7 +266,8 @@ class _DiagnosePageState extends State<DiagnosePage> {
                             : 'گزارش کپی شد (بدون IP تو).',
                       ),
                     ),
-                  ); }
+                  );
+                }
               },
               icon: const Icon(Icons.copy_all_rounded),
               label: const Text('کپی گزارش کامل'),

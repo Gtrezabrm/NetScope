@@ -155,8 +155,9 @@ class SpeedTest {
             }
           }
         } catch (_) {
-          if (running && !_cancelled)
-            { await Future<void>.delayed(const Duration(milliseconds: 300)); }
+          if (running && !_cancelled) {
+            await Future<void>.delayed(const Duration(milliseconds: 300));
+          }
         }
       }
     }
