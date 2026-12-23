@@ -1,0 +1,8 @@
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    - always_declare_return_types
+    - unawaited_futures
+    - prefer_single_quotes
+    - avoid_print

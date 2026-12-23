@@ -9,7 +9,7 @@ class DnsBenchmarkService {
   Future<DnsTestResult> testOne(
     DnsServer server, {
     int repetitions = 5,
-    Duration timeout = const Duration(milliseconds: 1200),
+    Duration timeout = const Duration(milliseconds: 2000),
     List<String> domains = const [
       'example.com',
       'cloudflare.com',
@@ -39,12 +39,22 @@ class DnsBenchmarkService {
       final domain = domains[i % domains.length];
       var endpoint = server.primary;
       var usedSecondary = false;
-      final primary = await probeDns(server.primary, domain: domain, timeout: timeout);
+      final primary = await probeDns(
+        server.primary,
+        domain: domain,
+        timeout: timeout,
+      );
       var result = primary;
       if (primary.status != DnsTestStatus.success) primaryFailures++;
 
-      if (primary.status != DnsTestStatus.success && server.secondary.isNotEmpty && server.secondary != server.primary) {
-        final secondary = await probeDns(server.secondary, domain: domain, timeout: timeout);
+      if (primary.status != DnsTestStatus.success &&
+          server.secondary.isNotEmpty &&
+          server.secondary != server.primary) {
+        final secondary = await probeDns(
+          server.secondary,
+          domain: domain,
+          timeout: timeout,
+        );
         if (secondary.status == DnsTestStatus.success) {
           result = secondary;
           endpoint = server.secondary;
@@ -53,23 +63,30 @@ class DnsBenchmarkService {
         }
       }
 
-      lastStatus = result.status;
-      lastError = result.error;
-      if (result.status == DnsTestStatus.success && result.latencyMs != null) {
-        samples.add(result.latencyMs!);
+      // Latency, jitter and loss describe the primary resolver only. A
+      // secondary answer is reported separately and must not hide loss.
+      lastStatus = primary.status;
+      lastError = usedSecondary ? 'فقط Secondary پاسخ داد' : primary.error;
+      if (primary.status == DnsTestStatus.success &&
+          primary.latencyMs != null) {
+        samples.add(primary.latencyMs!);
         consecutiveFailures = 0;
       } else {
         consecutiveFailures++;
       }
-      details.add(DnsSample(
-        index: i + 1,
-        domain: domain,
-        endpoint: endpoint,
-        latencyMs: result.latencyMs,
-        success: result.status == DnsTestStatus.success && result.latencyMs != null,
-        usedSecondary: usedSecondary,
-        error: result.error,
-      ));
+      details.add(
+        DnsSample(
+          index: i + 1,
+          domain: domain,
+          endpoint: endpoint,
+          latencyMs: result.latencyMs,
+          success:
+              result.status == DnsTestStatus.success &&
+              result.latencyMs != null,
+          usedSecondary: usedSecondary,
+          error: result.error,
+        ),
+      );
 
       // A completely unreachable resolver should not hold up the whole
       // benchmark for every configured sample. Three consecutive failed

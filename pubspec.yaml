@@ -1,7 +1,7 @@
 name: netscope
 description: NetScope - Android DNS & Network Diagnostics
 publish_to: "none"
-version: 1.0.0+12
+version: 2.2.0+22
 
 environment:
   sdk: ">=3.8.0 <4.0.0"
@@ -9,7 +9,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  google_fonts: ^6.3.2
   shared_preferences: ^2.5.5
 
 dev_dependencies:
@@ -19,3 +18,13 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/OFL-Vazirmatn.txt
+    - assets/fonts/OFL-Lalezar.txt
+  fonts:
+    - family: Vazirmatn
+      fonts:
+        - asset: assets/fonts/Vazirmatn.ttf
+    - family: Lalezar
+      fonts:
+        - asset: assets/fonts/Lalezar.ttf

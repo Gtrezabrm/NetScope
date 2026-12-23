@@ -24,16 +24,16 @@ class DnsServer {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'primary': primary,
-        'secondary': secondary,
-        'primaryV6': primaryV6,
-        'secondaryV6': secondaryV6,
-        'region': region.name,
-        'description': description,
-        'userAdded': userAdded,
-      };
+    'id': id,
+    'name': name,
+    'primary': primary,
+    'secondary': secondary,
+    'primaryV6': primaryV6,
+    'secondaryV6': secondaryV6,
+    'region': region.name,
+    'description': description,
+    'userAdded': userAdded,
+  };
 
   factory DnsServer.fromJson(Map<String, dynamic> json) {
     return DnsServer(

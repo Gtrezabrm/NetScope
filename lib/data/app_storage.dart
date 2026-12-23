@@ -11,14 +11,24 @@ class AppStorage {
   Future<List<DnsServer>> loadCustomDns() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getStringList(_customDnsKey) ?? const [];
-    return raw.map((e) {
-      try { return DnsServer.fromJson(jsonDecode(e) as Map<String, dynamic>); } catch (_) { return null; }
-    }).whereType<DnsServer>().toList();
+    return raw
+        .map((e) {
+          try {
+            return DnsServer.fromJson(jsonDecode(e) as Map<String, dynamic>);
+          } catch (_) {
+            return null;
+          }
+        })
+        .whereType<DnsServer>()
+        .toList();
   }
 
   Future<void> saveCustomDns(List<DnsServer> servers) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_customDnsKey, servers.map((e) => jsonEncode(e.toJson())).toList());
+    await prefs.setStringList(
+      _customDnsKey,
+      servers.map((e) => jsonEncode(e.toJson())).toList(),
+    );
   }
 
   Future<void> removeCustomDns(String id) async {
@@ -50,16 +60,38 @@ class AppStorage {
   Future<List<Map<String, dynamic>>> loadHistory() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getStringList(_historyKey) ?? const [];
-    return raw.map((e) {
-      try { return jsonDecode(e) as Map<String, dynamic>; } catch (_) { return <String, dynamic>{}; }
-    }).where((e) => e.isNotEmpty).toList();
+    return raw
+        .map((e) {
+          try {
+            return jsonDecode(e) as Map<String, dynamic>;
+          } catch (_) {
+            return <String, dynamic>{};
+          }
+        })
+        .where((e) => e.isNotEmpty)
+        .toList();
   }
 
-  Future<void> addHistory({required int tested, required int successful, required String? bestName, required double? bestScore, required DateTime at}) async {
+  Future<void> addHistory({
+    required int tested,
+    required int successful,
+    required String? bestName,
+    required double? bestScore,
+    required DateTime at,
+  }) async {
     final history = await loadHistory();
-    history.insert(0, {'tested': tested, 'successful': successful, 'bestName': bestName, 'bestScore': bestScore, 'at': at.toIso8601String()});
+    history.insert(0, {
+      'tested': tested,
+      'successful': successful,
+      'bestName': bestName,
+      'bestScore': bestScore,
+      'at': at.toIso8601String(),
+    });
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_historyKey, history.take(15).map((e) => jsonEncode(e)).toList());
+    await prefs.setStringList(
+      _historyKey,
+      history.take(15).map((e) => jsonEncode(e)).toList(),
+    );
   }
 
   Future<void> clearHistory() async {

@@ -1,5 +1,7 @@
 import 'dns_probe_result.dart';
-import 'dns_probe_stub.dart' if (dart.library.io) 'dns_probe_io.dart' as platform;
+import 'dns_probe_stub.dart'
+    if (dart.library.io) 'dns_probe_io.dart'
+    as platform;
 
 Future<DnsProbeResult> probeDns(
   String server, {

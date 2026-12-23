@@ -3,9 +3,7 @@ package com.netscope.app
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
-import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -14,15 +12,17 @@ import java.net.Inet4Address
 
 class MainActivity : FlutterActivity() {
     private val channelName = "netscope/network"
-    private var callback: MethodChannel.Result? = null
-    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
         channel.setMethodCallHandler { call, result ->
             if (call.method == "getNetworkInfo") {
-                result.success(readNetworkInfo())
+                try {
+                    result.success(readNetworkInfo())
+                } catch (t: Throwable) {
+                    result.error("native", t.message, null)
+                }
             } else {
                 result.notImplemented()
             }
@@ -31,6 +31,18 @@ class MainActivity : FlutterActivity() {
 
     private fun readNetworkInfo(): Map<String, Any?> {
         val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        if (Build.VERSION.SDK_INT < 23) {
+            // activeNetwork needs API 23; older devices only get a basic answer.
+            @Suppress("DEPRECATION")
+            val up = cm.activeNetworkInfo?.isConnected == true
+            return mapOf(
+                "connected" to up,
+                "validated" to up,
+                "transport" to if (up) "شبکه" else "بدون اتصال",
+                "dnsServers" to emptyList<String>(),
+                "ipv6" to emptyList<String>()
+            )
+        }
         val active = cm.activeNetwork
         if (active == null) {
             return mapOf(
@@ -68,17 +80,20 @@ class MainActivity : FlutterActivity() {
             "transport" to transport,
             "dnsServers" to dns,
             "ipv4" to ipv4,
-            "ipv6" to ipv6
+            "ipv6" to ipv6,
+            "vpn" to (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true),
+            "captivePortal" to (Build.VERSION.SDK_INT >= 23 &&
+                caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true),
+            "metered" to cm.isActiveNetworkMetered,
+            "gateway" to lp?.routes?.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }
+                ?.gateway?.hostAddress?.takeIf { it != "0.0.0.0" },
+            "privateDns" to if (Build.VERSION.SDK_INT >= 28 && lp?.isPrivateDnsActive == true) {
+                lp.privateDnsServerName ?: "خودکار"
+            } else null,
+            "mtu" to if (Build.VERSION.SDK_INT >= 29) lp?.mtu?.takeIf { it > 0 } else null,
+            "signalDbm" to if (Build.VERSION.SDK_INT >= 29) {
+                caps?.signalStrength?.takeIf { it != NetworkCapabilities.SIGNAL_STRENGTH_UNSPECIFIED }
+            } else null
         )
-    }
-
-    override fun onDestroy() {
-        callback = null
-        networkCallback?.let {
-            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            runCatching { cm.unregisterNetworkCallback(it) }
-        }
-        networkCallback = null
-        super.onDestroy()
     }
 }
