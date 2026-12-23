@@ -9,14 +9,23 @@ class SpeedResult {
   final double? idleMs;
   final double? loadedMs;
   final int bytesUsed;
+
   /// Download rate per half second, used to spot a slowdown mid-transfer.
   final List<double> downSeries;
-  const SpeedResult({this.downloadMbps, this.uploadMbps, this.idleMs, this.loadedMs, required this.bytesUsed, this.downSeries = const []});
+  const SpeedResult({
+    this.downloadMbps,
+    this.uploadMbps,
+    this.idleMs,
+    this.loadedMs,
+    required this.bytesUsed,
+    this.downSeries = const [],
+  });
 
   bool get throttled => detectThrottle(downSeries);
 
   /// Extra delay while the link is busy (bufferbloat).
-  double? get bloatMs => idleMs == null || loadedMs == null ? null : max(0.0, loadedMs! - idleMs!);
+  double? get bloatMs =>
+      idleMs == null || loadedMs == null ? null : max(0.0, loadedMs! - idleMs!);
 }
 
 double? median(List<double> values) {
@@ -38,7 +47,8 @@ bool detectThrottle(List<double> series) {
   return early >= 1.0 && late > 0.005 && late < early * 0.35;
 }
 
-double mbps(int bytes, Duration time) => time.inMicroseconds <= 0 ? 0 : bytes * 8 / time.inMicroseconds;
+double mbps(int bytes, Duration time) =>
+    time.inMicroseconds <= 0 ? 0 : bytes * 8 / time.inMicroseconds;
 
 /// Measures throughput against Cloudflare's public speed endpoints.
 class SpeedTest {
@@ -68,10 +78,16 @@ class SpeedTest {
   Future<double?> _latency(HttpClient client) async {
     final watch = Stopwatch()..start();
     try {
-      final request = await client.getUrl(Uri.https(_host, '/__down', {'bytes': '0'})).timeout(const Duration(seconds: 4));
-      final response = await request.close().timeout(const Duration(seconds: 4));
+      final request = await client
+          .getUrl(Uri.https(_host, '/__down', {'bytes': '0'}))
+          .timeout(const Duration(seconds: 4));
+      final response = await request.close().timeout(
+        const Duration(seconds: 4),
+      );
       await response.drain<void>().timeout(const Duration(seconds: 4));
-      return response.statusCode == 200 ? watch.elapsedMicroseconds / 1000 : null;
+      return response.statusCode == 200
+          ? watch.elapsedMicroseconds / 1000
+          : null;
     } catch (_) {
       return null;
     }
@@ -90,7 +106,10 @@ class SpeedTest {
     return out;
   }
 
-  Future<({double? mbps, List<double> series})> _transfer(bool upload, void Function(double mbps) onLive) async {
+  Future<({double? mbps, List<double> series})> _transfer(
+    bool upload,
+    void Function(double mbps) onLive,
+  ) async {
     final client = _client();
     final watch = Stopwatch()..start();
     var counted = 0;
@@ -125,7 +144,9 @@ class SpeedTest {
             // Only bytes the server acknowledged are counted.
             if (running) count(chunk.length * chunks);
           } else {
-            final request = await client.getUrl(Uri.https(_host, '/__down', {'bytes': '10000000'}));
+            final request = await client.getUrl(
+              Uri.https(_host, '/__down', {'bytes': '10000000'}),
+            );
             final response = await request.close();
             if (response.statusCode != 200) return;
             await for (final data in response) {
@@ -134,7 +155,8 @@ class SpeedTest {
             }
           }
         } catch (_) {
-          if (running && !_cancelled) await Future<void>.delayed(const Duration(milliseconds: 300));
+          if (running && !_cancelled)
+            await Future<void>.delayed(const Duration(milliseconds: 300));
         }
       }
     }
@@ -159,7 +181,9 @@ class SpeedTest {
     return (mbps: total == 0 ? null : mbps(total, measured), series: series);
   }
 
-  Future<SpeedResult> run({required void Function(String phase, double? live) onUpdate}) async {
+  Future<SpeedResult> run({
+    required void Function(String phase, double? live) onUpdate,
+  }) async {
     _cancelled = false;
     _used = 0;
     try {
@@ -181,7 +205,14 @@ class SpeedTest {
         onUpdate('آپلود', null);
         up = (await _transfer(true, (v) => onUpdate('آپلود', v))).mbps;
       }
-      return SpeedResult(downloadMbps: down, uploadMbps: up, idleMs: median(idle), loadedMs: median(loaded), bytesUsed: _used, downSeries: downResult.series);
+      return SpeedResult(
+        downloadMbps: down,
+        uploadMbps: up,
+        idleMs: median(idle),
+        loadedMs: median(loaded),
+        bytesUsed: _used,
+        downSeries: downResult.series,
+      );
     } finally {
       for (final c in _clients) {
         c.close(force: true);

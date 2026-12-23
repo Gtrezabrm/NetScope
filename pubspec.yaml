@@ -1,7 +1,7 @@
 name: netscope
 description: NetScope - Android DNS & Network Diagnostics
 publish_to: "none"
-version: 2.1.0+21
+version: 2.2.0+22
 
 environment:
   sdk: ">=3.8.0 <4.0.0"

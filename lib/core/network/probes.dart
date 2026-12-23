@@ -10,7 +10,12 @@ const _timeout = Duration(seconds: 5);
 /// Static addresses that Iranian DNS injectors are documented to return
 /// (IRBlock, USENIX Security 2025; Lange, FOCI 2025). The last one is the
 /// Google SafeSearch address injected for Google-related names.
-const knownInjectedIps = {'10.10.34.34', '10.10.34.35', '10.10.34.36', '216.239.38.120'};
+const knownInjectedIps = {
+  '10.10.34.34',
+  '10.10.34.35',
+  '10.10.34.36',
+  '216.239.38.120',
+};
 
 /// Private, loopback or null addresses returned for a public site indicate a
 /// tampered DNS answer.
@@ -19,7 +24,10 @@ bool isBogusPublicAddress(String ip) {
   final p = ip.split('.').map(int.tryParse).toList();
   if (p.length != 4 || p.contains(null)) return false;
   final a = p[0]!, b = p[1]!;
-  return a == 10 || a == 127 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
+  return a == 10 ||
+      a == 127 ||
+      (a == 172 && b >= 16 && b <= 31) ||
+      (a == 192 && b == 168);
 }
 
 bool looksInjected(String host, String ip) {
@@ -36,7 +44,8 @@ List<String> parseDohAnswer(String body) {
     if (answers is! List) return const [];
     return [
       for (final a in answers)
-        if (a is Map && a['type'] == 1 && a['data'] is String) a['data'] as String,
+        if (a is Map && a['type'] == 1 && a['data'] is String)
+          a['data'] as String,
     ];
   } catch (_) {
     return const [];
@@ -52,11 +61,20 @@ Future<List<String>> dohLookup(String host) async {
   for (final url in urls) {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
     try {
-      final request = await client.getUrl(url).timeout(const Duration(seconds: 4));
+      final request = await client
+          .getUrl(url)
+          .timeout(const Duration(seconds: 4));
       request.headers.set('accept', 'application/dns-json');
-      final response = await request.close().timeout(const Duration(seconds: 4));
-      final body = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 4));
-      final ips = parseDohAnswer(body).where((ip) => !looksInjected(host, ip)).toList();
+      final response = await request.close().timeout(
+        const Duration(seconds: 4),
+      );
+      final body = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 4));
+      final ips = parseDohAnswer(
+        body,
+      ).where((ip) => !looksInjected(host, ip)).toList();
       if (ips.isNotEmpty) return ips;
     } catch (_) {
       // try the next provider
@@ -75,7 +93,10 @@ Future<List<InternetAddress>> _lookup(String host) async {
   }
 }
 
-Future<({SiteStage stage, int? tcp, int? tls})> _tcpTls(InternetAddress address, String host) async {
+Future<({SiteStage stage, int? tcp, int? tls})> _tcpTls(
+  InternetAddress address,
+  String host,
+) async {
   final watch = Stopwatch()..start();
   Socket socket;
   try {
@@ -86,7 +107,10 @@ Future<({SiteStage stage, int? tcp, int? tls})> _tcpTls(InternetAddress address,
   final tcpMs = watch.elapsedMilliseconds;
   watch.reset();
   try {
-    final secure = await SecureSocket.secure(socket, host: host).timeout(_timeout);
+    final secure = await SecureSocket.secure(
+      socket,
+      host: host,
+    ).timeout(_timeout);
     final tlsMs = watch.elapsedMilliseconds;
     secure.destroy();
     return (stage: SiteStage.ok, tcp: tcpMs, tls: tlsMs);
@@ -95,13 +119,22 @@ Future<({SiteStage stage, int? tcp, int? tls})> _tcpTls(InternetAddress address,
     return (stage: SiteStage.timeout, tcp: tcpMs, tls: null);
   } catch (e) {
     socket.destroy();
-    return (stage: e.toString().contains('CERTIFICATE') ? SiteStage.certificate : SiteStage.tls, tcp: tcpMs, tls: null);
+    return (
+      stage: e.toString().contains('CERTIFICATE')
+          ? SiteStage.certificate
+          : SiteStage.tls,
+      tcp: tcpMs,
+      tls: null,
+    );
   }
 }
 
 /// A silent TLS timeout is retried once so a single slow handshake is not
 /// reported as a block.
-Future<({SiteStage stage, int? tcp, int? tls})> _tcpTlsRetry(InternetAddress address, String host) async {
+Future<({SiteStage stage, int? tcp, int? tls})> _tcpTlsRetry(
+  InternetAddress address,
+  String host,
+) async {
   var r = await _tcpTls(address, host);
   if (r.stage == SiteStage.timeout) r = await _tcpTls(address, host);
   return r;
@@ -119,11 +152,32 @@ Future<SiteCheck> checkSite(String name, String host, TargetGroup group) async {
     found = await _lookup(host);
   }
   final dnsMs = watch.elapsedMilliseconds;
-  final address = found.isEmpty ? null : found.firstWhere((a) => a.type == InternetAddressType.IPv4, orElse: () => found.first);
+  final address = found.isEmpty
+      ? null
+      : found.firstWhere(
+          (a) => a.type == InternetAddressType.IPv4,
+          orElse: () => found.first,
+        );
 
-  SiteCheck build(SiteStage stage, {String? ip, int? tcp, int? tls, String? dohIp, bool? dohOk}) => SiteCheck(
-        name: name, host: host, group: group, stage: stage, ip: ip, dnsMs: dnsMs, tcpMs: tcp, tlsMs: tls, dohIp: dohIp, dohReachable: dohOk,
-      );
+  SiteCheck build(
+    SiteStage stage, {
+    String? ip,
+    int? tcp,
+    int? tls,
+    String? dohIp,
+    bool? dohOk,
+  }) => SiteCheck(
+    name: name,
+    host: host,
+    group: group,
+    stage: stage,
+    ip: ip,
+    dnsMs: dnsMs,
+    tcpMs: tcp,
+    tlsMs: tls,
+    dohIp: dohIp,
+    dohReachable: dohOk,
+  );
 
   if (address == null || looksInjected(host, address.address)) {
     final stage = address == null ? SiteStage.dns : SiteStage.poisoned;
@@ -131,33 +185,68 @@ Future<SiteCheck> checkSite(String name, String host, TargetGroup group) async {
     final dohAddress = doh.isEmpty ? null : InternetAddress.tryParse(doh.first);
     if (dohAddress == null) return build(stage, ip: address?.address);
     final r = await _tcpTlsRetry(dohAddress, host);
-    return build(stage, ip: address?.address, dohIp: dohAddress.address, dohOk: r.stage == SiteStage.ok);
+    return build(
+      stage,
+      ip: address?.address,
+      dohIp: dohAddress.address,
+      dohOk: r.stage == SiteStage.ok,
+    );
   }
   final r = await _tcpTlsRetry(address, host);
   if (r.stage != SiteStage.ok) {
     // A forged address that is not on any list still fails here. If DoH gives
     // a different address that works, the system answer was the problem.
     final doh = await dohLookup(host);
-    final alt = doh.where((ip) => ip != address.address).map(InternetAddress.tryParse).whereType<InternetAddress>().firstOrNull;
+    final alt = doh
+        .where((ip) => ip != address.address)
+        .map(InternetAddress.tryParse)
+        .whereType<InternetAddress>()
+        .firstOrNull;
     if (alt != null) {
       final r2 = await _tcpTlsRetry(alt, host);
-      if (r2.stage == SiteStage.ok) return build(SiteStage.poisoned, ip: address.address, dohIp: alt.address, dohOk: true);
-      return build(r.stage, ip: address.address, tcp: r.tcp, tls: r.tls, dohIp: alt.address, dohOk: false);
+      if (r2.stage == SiteStage.ok)
+        return build(
+          SiteStage.poisoned,
+          ip: address.address,
+          dohIp: alt.address,
+          dohOk: true,
+        );
+      return build(
+        r.stage,
+        ip: address.address,
+        tcp: r.tcp,
+        tls: r.tls,
+        dohIp: alt.address,
+        dohOk: false,
+      );
     }
   }
   return build(r.stage, ip: address.address, tcp: r.tcp, tls: r.tls);
 }
 
-Future<EncryptedDnsCheck> checkDoh(String provider, Uri url, String template) async {
+Future<EncryptedDnsCheck> checkDoh(
+  String provider,
+  Uri url,
+  String template,
+) async {
   final watch = Stopwatch()..start();
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
-  EncryptedDnsCheck result(bool ok, [String? note]) =>
-      EncryptedDnsCheck(provider: provider, kind: 'DoH', ok: ok, ms: ok ? watch.elapsedMilliseconds : null, hint: template, note: note);
+  EncryptedDnsCheck result(bool ok, [String? note]) => EncryptedDnsCheck(
+    provider: provider,
+    kind: 'DoH',
+    ok: ok,
+    ms: ok ? watch.elapsedMilliseconds : null,
+    hint: template,
+    note: note,
+  );
   try {
     final request = await client.getUrl(url).timeout(_timeout);
     request.headers.set('accept', 'application/dns-json');
     final response = await request.close().timeout(_timeout);
-    final body = await response.transform(utf8.decoder).join().timeout(_timeout);
+    final body = await response
+        .transform(utf8.decoder)
+        .join()
+        .timeout(_timeout);
     final ok = response.statusCode == 200 && parseDohAnswer(body).isNotEmpty;
     return result(ok, ok ? null : 'پاسخ معتبر نبود');
   } on HandshakeException {
@@ -171,14 +260,27 @@ Future<EncryptedDnsCheck> checkDoh(String provider, Uri url, String template) as
 
 /// TLS to port 853 with the hostname as SNI, exactly what Android's
 /// "Private DNS" does.
-Future<EncryptedDnsCheck> checkDot(String provider, String ip, String hostname) async {
+Future<EncryptedDnsCheck> checkDot(
+  String provider,
+  String ip,
+  String hostname,
+) async {
   final watch = Stopwatch()..start();
   Socket? socket;
-  EncryptedDnsCheck result(bool ok, [String? note]) =>
-      EncryptedDnsCheck(provider: provider, kind: 'DoT', ok: ok, ms: ok ? watch.elapsedMilliseconds : null, hint: hostname, note: note);
+  EncryptedDnsCheck result(bool ok, [String? note]) => EncryptedDnsCheck(
+    provider: provider,
+    kind: 'DoT',
+    ok: ok,
+    ms: ok ? watch.elapsedMilliseconds : null,
+    hint: hostname,
+    note: note,
+  );
   try {
     socket = await Socket.connect(ip, 853, timeout: _timeout);
-    final secure = await SecureSocket.secure(socket, host: hostname).timeout(_timeout);
+    final secure = await SecureSocket.secure(
+      socket,
+      host: hostname,
+    ).timeout(_timeout);
     secure.destroy();
     return result(true);
   } on TimeoutException {
@@ -191,12 +293,20 @@ Future<EncryptedDnsCheck> checkDot(String provider, String ip, String hostname) 
 }
 
 Future<List<EncryptedDnsCheck>> checkEncryptedDns() => Future.wait([
-      checkDoh('Cloudflare', Uri.https('1.1.1.1', '/dns-query', {'name': 'example.com', 'type': 'A'}), 'https://1.1.1.1/dns-query'),
-      checkDoh('Google', Uri.https('8.8.8.8', '/resolve', {'name': 'example.com', 'type': 'A'}), 'https://8.8.8.8/dns-query'),
-      checkDot('Cloudflare', '1.1.1.1', 'one.one.one.one'),
-      checkDot('Google', '8.8.8.8', 'dns.google'),
-      checkDot('Quad9', '9.9.9.9', 'dns.quad9.net'),
-    ]);
+  checkDoh(
+    'Cloudflare',
+    Uri.https('1.1.1.1', '/dns-query', {'name': 'example.com', 'type': 'A'}),
+    'https://1.1.1.1/dns-query',
+  ),
+  checkDoh(
+    'Google',
+    Uri.https('8.8.8.8', '/resolve', {'name': 'example.com', 'type': 'A'}),
+    'https://8.8.8.8/dns-query',
+  ),
+  checkDot('Cloudflare', '1.1.1.1', 'one.one.one.one'),
+  checkDot('Google', '8.8.8.8', 'dns.google'),
+  checkDot('Quad9', '9.9.9.9', 'dns.quad9.net'),
+]);
 
 Future<int?> tcpConnectMs(String host, int port) async {
   final watch = Stopwatch()..start();
@@ -211,9 +321,13 @@ Future<int?> tcpConnectMs(String host, int port) async {
 }
 
 PingStats? parsePing(String output) {
-  final counts = RegExp(r'(\d+) packets transmitted, (\d+)(?: packets)? received').firstMatch(output);
+  final counts = RegExp(
+    r'(\d+) packets transmitted, (\d+)(?: packets)? received',
+  ).firstMatch(output);
   if (counts == null) return null;
-  final rtt = RegExp(r'= ([\d.]+)/([\d.]+)/([\d.]+)/([\d.]+) ms').firstMatch(output);
+  final rtt = RegExp(
+    r'= ([\d.]+)/([\d.]+)/([\d.]+)/([\d.]+) ms',
+  ).firstMatch(output);
   return PingStats(
     sent: int.parse(counts.group(1)!),
     received: int.parse(counts.group(2)!),
@@ -227,8 +341,16 @@ PingStats? parsePing(String output) {
 /// Real ICMP ping through the Android system binary.
 Future<PingStats?> ping(String host, {int count = 10}) async {
   try {
-    final r = await Process.run('/system/bin/ping', ['-n', '-c', '$count', '-i', '0.3', '-W', '2', host])
-        .timeout(Duration(seconds: count * 2 + 5));
+    final r = await Process.run('/system/bin/ping', [
+      '-n',
+      '-c',
+      '$count',
+      '-i',
+      '0.3',
+      '-W',
+      '2',
+      host,
+    ]).timeout(Duration(seconds: count * 2 + 5));
     return parsePing('${r.stdout}');
   } catch (_) {
     return null;
@@ -239,8 +361,20 @@ Future<PingStats?> ping(String host, {int count = 10}) async {
 Future<int?> discoverPathMtu(String host) async {
   Future<bool> attempt(int payload) async {
     try {
-      final r = await Process.run('/system/bin/ping', ['-n', '-c', '2', '-i', '0.3', '-W', '2', '-M', 'do', '-s', '$payload', host])
-          .timeout(const Duration(seconds: 8));
+      final r = await Process.run('/system/bin/ping', [
+        '-n',
+        '-c',
+        '2',
+        '-i',
+        '0.3',
+        '-W',
+        '2',
+        '-M',
+        'do',
+        '-s',
+        '$payload',
+        host,
+      ]).timeout(const Duration(seconds: 8));
       return (parsePing('${r.stdout}')?.received ?? 0) > 0;
     } catch (_) {
       return false;
@@ -248,7 +382,8 @@ Future<int?> discoverPathMtu(String host) async {
   }
 
   // Retried so random packet loss is not mistaken for a size limit.
-  Future<bool> fits(int payload) async => await attempt(payload) || await attempt(payload);
+  Future<bool> fits(int payload) async =>
+      await attempt(payload) || await attempt(payload);
 
   var low = 1172; // 1200-byte packet
   if (!await fits(low)) return null;
@@ -265,22 +400,40 @@ Future<int?> discoverPathMtu(String host) async {
 }
 
 /// Public IP as seen by Cloudflare, plus the device clock error.
-Future<({PublicIdentity? identity, Duration? clockSkew})> readPublicIdentity() async {
+Future<({PublicIdentity? identity, Duration? clockSkew})>
+readPublicIdentity() async {
   final client = HttpClient()..connectionTimeout = _timeout;
   try {
     final nonce = Random().nextInt(1 << 30);
-    final request = await client.getUrl(Uri.parse('https://www.cloudflare.com/cdn-cgi/trace?n=$nonce')).timeout(_timeout);
+    final request = await client
+        .getUrl(Uri.parse('https://www.cloudflare.com/cdn-cgi/trace?n=$nonce'))
+        .timeout(_timeout);
     final response = await request.close().timeout(_timeout);
     final serverDate = response.headers.date;
-    final skew = serverDate == null ? null : DateTime.now().toUtc().difference(serverDate.toUtc());
-    final body = await response.transform(utf8.decoder).join().timeout(_timeout);
+    final skew = serverDate == null
+        ? null
+        : DateTime.now().toUtc().difference(serverDate.toUtc());
+    final body = await response
+        .transform(utf8.decoder)
+        .join()
+        .timeout(_timeout);
     final map = <String, String>{
       for (final line in const LineSplitter().convert(body))
-        if (line.contains('=')) line.substring(0, line.indexOf('=')): line.substring(line.indexOf('=') + 1),
+        if (line.contains('='))
+          line.substring(0, line.indexOf('=')): line.substring(
+            line.indexOf('=') + 1,
+          ),
     };
     final ip = map['ip'];
     return (
-      identity: ip == null ? null : PublicIdentity(ip: ip, country: map['loc'], edge: map['colo'], warp: map['warp'] == 'on'),
+      identity: ip == null
+          ? null
+          : PublicIdentity(
+              ip: ip,
+              country: map['loc'],
+              edge: map['colo'],
+              warp: map['warp'] == 'on',
+            ),
       clockSkew: skew,
     );
   } catch (_) {

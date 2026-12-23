@@ -21,18 +21,33 @@ Future<int> tlsViaSocks5(
   Duration timeout = const Duration(seconds: 10),
 }) async {
   final watch = Stopwatch()..start();
-  final socket = await RawSocket.connect(proxyHost, proxyPort, timeout: timeout);
+  final socket = await RawSocket.connect(
+    proxyHost,
+    proxyPort,
+    timeout: timeout,
+  );
   RawSecureSocket? secure;
   try {
     final reader = _Reader(socket);
     socket.write(const [5, 1, 0]); // version 5, one method: no auth
     final method = await reader.read(2).timeout(timeout);
-    if (method[0] != 5 || method[1] != 0) throw const SocksException('پراکسی SOCKS5 بدون رمز نیست');
+    if (method[0] != 5 || method[1] != 0)
+      throw const SocksException('پراکسی SOCKS5 بدون رمز نیست');
 
     final name = utf8.encode(host);
-    socket.write([5, 1, 0, 3, name.length, ...name, targetPort >> 8, targetPort & 0xFF]);
+    socket.write([
+      5,
+      1,
+      0,
+      3,
+      name.length,
+      ...name,
+      targetPort >> 8,
+      targetPort & 0xFF,
+    ]);
     final head = await reader.read(4).timeout(timeout);
-    if (head[1] != 0) throw SocksException('پراکسی به مقصد وصل نشد (کد ${head[1]})');
+    if (head[1] != 0)
+      throw SocksException('پراکسی به مقصد وصل نشد (کد ${head[1]})');
     final addressLength = switch (head[3]) {
       1 => 4,
       4 => 16,
@@ -41,13 +56,17 @@ Future<int> tlsViaSocks5(
     };
     await reader.read(addressLength + 2).timeout(timeout);
 
-    secure = await RawSecureSocket.secure(socket, subscription: reader.subscription, host: host).timeout(timeout);
+    secure = await RawSecureSocket.secure(
+      socket,
+      subscription: reader.subscription,
+      host: host,
+    ).timeout(timeout);
     return watch.elapsedMilliseconds;
   } finally {
     if (secure != null) {
-      secure.close();
+      await secure.close();
     } else {
-      socket.close();
+      await socket.close();
     }
   }
 }
@@ -56,16 +75,14 @@ Future<int> tlsViaSocks5(
 class _Reader {
   _Reader(this.socket) {
     socket.writeEventsEnabled = false;
-    subscription = socket.listen(
-      (event) {
-        if (event == RawSocketEvent.read) {
-          _drain();
-        } else if (event == RawSocketEvent.readClosed || event == RawSocketEvent.closed) {
-          _fail(const SocksException('پراکسی اتصال را بست'));
-        }
-      },
-      onError: (Object e) => _fail(e),
-    );
+    subscription = socket.listen((event) {
+      if (event == RawSocketEvent.read) {
+        _drain();
+      } else if (event == RawSocketEvent.readClosed ||
+          event == RawSocketEvent.closed) {
+        _fail(const SocksException('پراکسی اتصال را بست'));
+      }
+    }, onError: (Object e) => _fail(e));
   }
 
   final RawSocket socket;

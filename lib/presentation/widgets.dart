@@ -6,18 +6,24 @@ class Panel extends StatelessWidget {
   final Color? accent;
   const Panel({super.key, required this.child, this.accent});
 
+  // Material (not a coloured box) so ListTiles and buttons inside show ink.
   @override
   Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppTheme.card(context),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: accent?.withValues(alpha: .35) ?? Theme.of(context).colorScheme.outline.withValues(alpha: .10)),
+    width: double.infinity,
+    margin: const EdgeInsets.only(bottom: 12),
+    child: Material(
+      color: AppTheme.card(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color:
+              accent?.withValues(alpha: .35) ??
+              Theme.of(context).colorScheme.outline.withValues(alpha: .10),
         ),
-        child: child,
-      );
+      ),
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
+    ),
+  );
 }
 
 class PageTitle extends StatelessWidget {
@@ -27,13 +33,26 @@ class PageTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: AppTheme.displayStyle(size: 30, color: AppTheme.text(context))),
-          const SizedBox(height: 4),
-          Text(subtitle, style: TextStyle(color: AppTheme.muted(context), fontSize: 12, height: 1.6)),
-        ]),
-      );
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: AppTheme.displayStyle(size: 30, color: AppTheme.text(context)),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          style: TextStyle(
+            color: AppTheme.muted(context),
+            fontSize: 12,
+            height: 1.6,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Label on the right, left-to-right value (IPs, numbers) on the left.
@@ -44,10 +63,25 @@ class InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 112, child: Text(label, style: TextStyle(color: AppTheme.muted(context), fontSize: 11))),
-          Expanded(child: SelectableText(value, textAlign: TextAlign.left, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 112,
+          child: Text(
+            label,
+            style: TextStyle(color: AppTheme.muted(context), fontSize: 11),
+          ),
+        ),
+        Expanded(
+          child: SelectableText(
+            value,
+            textAlign: TextAlign.left,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    ),
+  );
 }

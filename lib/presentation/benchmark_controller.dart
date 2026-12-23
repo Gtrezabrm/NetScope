@@ -7,7 +7,10 @@ import '../domain/services/dns_benchmark_service.dart';
 
 /// Owns the DNS benchmark run, its results and the saved history.
 class BenchmarkController extends ChangeNotifier {
-  BenchmarkController(this._storage, {this.service = const DnsBenchmarkService()});
+  BenchmarkController(
+    this._storage, {
+    this.service = const DnsBenchmarkService(),
+  });
 
   static const _parallelTests = 4;
 
@@ -30,12 +33,15 @@ class BenchmarkController extends ChangeNotifier {
       final ar = a.isReliable ? 1 : 0;
       final br = b.isReliable ? 1 : 0;
       if (ar != br) return br.compareTo(ar);
-      return (b.isSuccessful ? b.score : -1).compareTo(a.isSuccessful ? a.score : -1);
+      return (b.isSuccessful ? b.score : -1).compareTo(
+        a.isSuccessful ? a.score : -1,
+      );
     });
     return list;
   }
 
-  DnsTestResult? get best => sortedResults.where((e) => e.isReliable).firstOrNull;
+  DnsTestResult? get best =>
+      sortedResults.where((e) => e.isReliable).firstOrNull;
 
   Future<void> loadHistory() async {
     history = await _storage.loadHistory();
@@ -55,7 +61,11 @@ class BenchmarkController extends ChangeNotifier {
   }
 
   /// [online] is polled so the run stops if the network goes away.
-  Future<void> run(List<DnsServer> servers, {required int repetitions, required bool Function() online}) async {
+  Future<void> run(
+    List<DnsServer> servers, {
+    required int repetitions,
+    required bool Function() online,
+  }) async {
     if (testing) return;
     testing = true;
     _cancelRequested = false;
@@ -71,7 +81,11 @@ class BenchmarkController extends ChangeNotifier {
     Future<void> worker() async {
       while (active() && next < queue.length) {
         final server = queue[next++];
-        final result = await service.testOne(server, repetitions: repetitions, shouldContinue: active);
+        final result = await service.testOne(
+          server,
+          repetitions: repetitions,
+          shouldContinue: active,
+        );
         if (!active()) return;
         _results[server.id] = result;
         completed++;

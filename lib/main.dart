@@ -8,7 +8,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
     for (final name in ['Vazirmatn', 'Lalezar']) {
-      yield LicenseEntryWithLineBreaks([name], await rootBundle.loadString('assets/fonts/OFL-$name.txt'));
+      yield LicenseEntryWithLineBreaks([
+        name,
+      ], await rootBundle.loadString('assets/fonts/OFL-$name.txt'));
     }
   });
   final storage = AppStorage();
@@ -20,7 +22,8 @@ class _Root extends StatefulWidget {
   final String initialTheme;
   final AppStorage storage;
   const _Root({required this.initialTheme, required this.storage});
-  @override State<_Root> createState() => _RootState();
+  @override
+  State<_Root> createState() => _RootState();
 }
 
 class _RootState extends State<_Root> {
@@ -28,10 +31,14 @@ class _RootState extends State<_Root> {
 
   ThemeMode _parse(String value) {
     switch (value) {
-      case 'light': return ThemeMode.light;
-      case 'system': return ThemeMode.system;
-      case 'dark': return ThemeMode.dark;
-      default: return ThemeMode.system;
+      case 'light':
+        return ThemeMode.light;
+      case 'system':
+        return ThemeMode.system;
+      case 'dark':
+        return ThemeMode.dark;
+      default:
+        return ThemeMode.system;
     }
   }
 
@@ -40,7 +47,11 @@ class _RootState extends State<_Root> {
     themeMode: mode,
     onThemeChanged: (value) async {
       setState(() => mode = value);
-      final stored = value == ThemeMode.light ? 'light' : value == ThemeMode.system ? 'system' : 'dark';
+      final stored = value == ThemeMode.light
+          ? 'light'
+          : value == ThemeMode.system
+          ? 'system'
+          : 'dark';
       await widget.storage.saveTheme(stored);
     },
   );

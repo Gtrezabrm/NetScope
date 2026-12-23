@@ -18,15 +18,24 @@ class AppTheme {
 
   static ThemeData _theme(Brightness brightness) {
     final dark = brightness == Brightness.dark;
-    final scheme = ColorScheme.fromSeed(seedColor: primary, brightness: brightness).copyWith(
-      primary: primary,
-      onPrimary: Colors.white,
-      surface: dark ? surface : const Color(0xFFF7F9FD),
-      onSurface: dark ? Colors.white : const Color(0xFF172033),
-      surfaceContainerHighest: dark ? surface2 : const Color(0xFFEFF3F9),
-      outline: dark ? Colors.white24 : const Color(0xFFCCD3DF),
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: primary,
+          brightness: brightness,
+        ).copyWith(
+          primary: primary,
+          onPrimary: Colors.white,
+          surface: dark ? surface : const Color(0xFFF7F9FD),
+          onSurface: dark ? Colors.white : const Color(0xFF172033),
+          surfaceContainerHighest: dark ? surface2 : const Color(0xFFEFF3F9),
+          outline: dark ? Colors.white24 : const Color(0xFFCCD3DF),
+        );
+    final base = ThemeData(
+      useMaterial3: true,
+      fontFamily: bodyFont,
+      brightness: brightness,
+      colorScheme: scheme,
     );
-    final base = ThemeData(useMaterial3: true, fontFamily: bodyFont, brightness: brightness, colorScheme: scheme);
     final textTheme = base.textTheme.apply(
       fontFamily: bodyFont,
       bodyColor: scheme.onSurface,
@@ -45,7 +54,14 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: dark ? surface : Colors.white,
         indicatorColor: primary.withValues(alpha: 0.20),
-        labelTextStyle: WidgetStatePropertyAll(TextStyle(fontFamily: bodyFont, fontSize: 11, fontWeight: FontWeight.w600, color: scheme.onSurface)),
+        labelTextStyle: WidgetStatePropertyAll(
+          TextStyle(
+            fontFamily: bodyFont,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: scheme.onSurface,
+          ),
+        ),
       ),
       cardTheme: CardThemeData(
         color: dark ? surface : Colors.white,
@@ -55,24 +71,48 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: dark ? surface : Colors.white,
         surfaceTintColor: Colors.transparent,
-        titleTextStyle: TextStyle(fontFamily: bodyFont, fontSize: 19, fontWeight: FontWeight.w800, color: scheme.onSurface),
+        titleTextStyle: TextStyle(
+          fontFamily: bodyFont,
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
+          color: scheme.onSurface,
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: dark ? surface2 : Colors.grey.shade100,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide.none,
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: dark ? const Color(0xFF202A3B) : const Color(0xFF172033),
-        contentTextStyle: TextStyle(fontFamily: bodyFont, fontSize: 12, color: Colors.white),
+        backgroundColor: dark
+            ? const Color(0xFF202A3B)
+            : const Color(0xFF172033),
+        contentTextStyle: TextStyle(
+          fontFamily: bodyFont,
+          fontSize: 12,
+          color: Colors.white,
+        ),
       ),
     );
   }
 
-  static TextStyle displayStyle({double size = 28, Color? color}) => TextStyle(fontFamily: displayFont, fontSize: size, color: color, height: 1.1);
-  static Color text(BuildContext context) => Theme.of(context).colorScheme.onSurface;
-  static Color muted(BuildContext context) => Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
-  static Color subtle(BuildContext context) => Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.40);
-  static Color card(BuildContext context) => Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface;
+  static TextStyle displayStyle({double size = 28, Color? color}) => TextStyle(
+    fontFamily: displayFont,
+    fontSize: size,
+    color: color,
+    height: 1.1,
+  );
+  static Color text(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurface;
+  static Color muted(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
+  static Color subtle(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.40);
+  static Color card(BuildContext context) =>
+      Theme.of(context).cardTheme.color ??
+      Theme.of(context).colorScheme.surface;
 }

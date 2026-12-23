@@ -44,11 +44,14 @@ class _ProxyPanelState extends State<ProxyPanel> {
     if (reachable == null) {
       setState(() {
         _running = false;
-        _error = 'روی این پورت پراکسی محلی‌ای باز نیست. برنامه تونل را روشن کن و پورت SOCKS آن را وارد کن.';
+        _error =
+            'روی این پورت پراکسی محلی‌ای باز نیست. برنامه تونل را روشن کن و پورت SOCKS آن را وارد کن.';
       });
       return;
     }
-    for (final t in diagnosticTargets.where((t) => t.group != TargetGroup.domestic)) {
+    for (final t in diagnosticTargets.where(
+      (t) => t.group != TargetGroup.domestic,
+    )) {
       final direct = await checkSite(t.name, t.host, t.group);
       int? proxied;
       try {
@@ -57,28 +60,70 @@ class _ProxyPanelState extends State<ProxyPanel> {
         proxied = null;
       }
       if (!mounted) return;
-      setState(() => _rows.add((name: t.name, direct: stageLabel(direct.stage), proxyMs: proxied)));
+      setState(
+        () => _rows.add((
+          name: t.name,
+          direct: stageLabel(direct.stage),
+          proxyMs: proxied,
+        )),
+      );
     }
     if (mounted) setState(() => _running = false);
   }
 
   @override
   Widget build(BuildContext context) => Panel(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('مقایسه مستقیم و از داخل تونل', style: TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          Text(
-            'برنامه تونل خودت را روشن کن (ترجیحاً در حالت فقط پراکسی) و پورت SOCKS آن را بده. اگر در حالت VPN باشد، ستون «مستقیم» هم از تونل می‌گذرد.',
-            style: TextStyle(color: AppTheme.muted(context), fontSize: 11, height: 1.7),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'مقایسه مستقیم و از داخل تونل',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'برنامه تونل خودت را روشن کن (ترجیحاً در حالت فقط پراکسی) و پورت SOCKS آن را بده. اگر در حالت VPN باشد، ستون «مستقیم» هم از تونل می‌گذرد.',
+          style: TextStyle(
+            color: AppTheme.muted(context),
+            fontSize: 11,
+            height: 1.7,
           ),
-          const SizedBox(height: 10),
-          Row(children: [
-            SizedBox(width: 110, child: TextField(controller: _port, textDirection: TextDirection.ltr, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'SOCKS port'))),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            SizedBox(
+              width: 110,
+              child: TextField(
+                controller: _port,
+                textDirection: TextDirection.ltr,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'SOCKS port'),
+              ),
+            ),
             const SizedBox(width: 10),
-            Expanded(child: FilledButton.tonal(onPressed: _running ? null : _run, child: Text(_running ? 'در حال بررسی' : 'مقایسه'))),
-          ]),
-          if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: AppTheme.warning, fontSize: 12))),
-          for (final r in _rows) InfoRow(r.name, 'مستقیم: ${r.direct}\nتونل: ${r.proxyMs == null ? 'ناموفق' : 'باز شد (${r.proxyMs} ms)'}'),
-        ]),
-      );
+            Expanded(
+              child: FilledButton.tonal(
+                onPressed: _running ? null : _run,
+                child: Text(_running ? 'در حال بررسی' : 'مقایسه'),
+              ),
+            ),
+          ],
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _error!,
+              style: const TextStyle(color: AppTheme.warning, fontSize: 12),
+            ),
+          ),
+        for (final r in _rows)
+          InfoRow(
+            r.name,
+            'مستقیم: ${r.direct}\nتونل: ${r.proxyMs == null ? 'ناموفق' : 'باز شد (${r.proxyMs} ms)'}',
+          ),
+      ],
+    ),
+  );
 }

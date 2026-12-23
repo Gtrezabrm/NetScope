@@ -29,15 +29,19 @@ jobs:
 
       - run: flutter pub get
 
-      - name: Format report
+      - name: Check formatting
         run: |
           dart format lib test
-          echo '-----BEGIN FORMAT-----'
-          git diff -- lib test | gzip -9 | base64
-          echo '-----END FORMAT-----'
-          git checkout -- lib test
+          if ! git diff --quiet -- lib test; then
+            echo '-----BEGIN FORMAT-----'
+            git diff -- lib test | gzip -9 | base64 -w0
+            echo
+            echo '-----END FORMAT-----'
+            echo 'Run: dart format lib test'
+            exit 1
+          fi
 
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter analyze
 
       - run: flutter test
 

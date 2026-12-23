@@ -5,7 +5,11 @@ import 'shell.dart';
 class NetScopeApp extends StatelessWidget {
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onThemeChanged;
-  const NetScopeApp({super.key, required this.themeMode, required this.onThemeChanged});
+  const NetScopeApp({
+    super.key,
+    required this.themeMode,
+    required this.onThemeChanged,
+  });
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -15,7 +19,11 @@ class NetScopeApp extends StatelessWidget {
     darkTheme: AppTheme.dark(),
     themeMode: themeMode,
     locale: const Locale('fa'),
-    builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
-    home: Directionality(textDirection: TextDirection.rtl, child: AppShell(themeMode: themeMode, onThemeChanged: onThemeChanged)),
+    builder: (context, child) =>
+        Directionality(textDirection: TextDirection.rtl, child: child!),
+    home: Directionality(
+      textDirection: TextDirection.rtl,
+      child: AppShell(themeMode: themeMode, onThemeChanged: onThemeChanged),
+    ),
   );
 }

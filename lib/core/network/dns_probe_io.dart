@@ -18,7 +18,9 @@ Future<DnsProbeResult> probeDns(
 
   try {
     final address = InternetAddress.tryParse(server);
-    final expectedType = ipv6 ? InternetAddressType.IPv6 : InternetAddressType.IPv4;
+    final expectedType = ipv6
+        ? InternetAddressType.IPv6
+        : InternetAddressType.IPv4;
     if (address == null || address.type != expectedType) {
       return DnsProbeResult(
         status: DnsTestStatus.failed,
@@ -129,20 +131,11 @@ Future<DnsProbeResult> probeDns(
 
     return await completer.future;
   } on SocketException catch (e) {
-    return DnsProbeResult(
-      status: DnsTestStatus.failed,
-      error: e.message,
-    );
+    return DnsProbeResult(status: DnsTestStatus.failed, error: e.message);
   } on UnsupportedError catch (e) {
-    return DnsProbeResult(
-      status: DnsTestStatus.unsupported,
-      error: e.message,
-    );
+    return DnsProbeResult(status: DnsTestStatus.unsupported, error: e.message);
   } catch (e) {
-    return DnsProbeResult(
-      status: DnsTestStatus.failed,
-      error: e.toString(),
-    );
+    return DnsProbeResult(status: DnsTestStatus.failed, error: e.toString());
   } finally {
     timeoutTimer?.cancel();
     await subscription?.cancel();

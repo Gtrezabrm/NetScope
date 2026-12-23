@@ -49,22 +49,30 @@ class NetworkInfo {
     return transport;
   }
 
-  String get dnsLabel => dnsServers.isEmpty ? 'قابل خواندن نیست' : dnsServers.join(' • ');
+  String get dnsLabel =>
+      dnsServers.isEmpty ? 'قابل خواندن نیست' : dnsServers.join(' • ');
 
   static const _channel = MethodChannel('netscope/network');
 
   static Future<NetworkInfo> read() async {
     try {
-      final raw = await _channel.invokeMethod<Map<dynamic, dynamic>>('getNetworkInfo');
-      if (raw == null) return const NetworkInfo(
-        connected: false,
-        validated: false,
-        transport: 'نامشخص',
-        dnsServers: [],
+      final raw = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'getNetworkInfo',
       );
+      if (raw == null) {
+        return const NetworkInfo(
+          connected: false,
+          validated: false,
+          transport: 'نامشخص',
+          dnsServers: [],
+        )
+      }
 
-      final dns = (raw['dnsServers'] as List?)?.map((e) => '$e').toList() ?? const <String>[];
-      final ipv6 = (raw['ipv6'] as List?)?.map((e) => '$e').toList() ?? const <String>[];
+      final dns =
+          (raw['dnsServers'] as List?)?.map((e) => '$e').toList() ??
+          const <String>[];
+      final ipv6 =
+          (raw['ipv6'] as List?)?.map((e) => '$e').toList() ?? const <String>[];
       return NetworkInfo(
         connected: raw['connected'] == true,
         validated: raw['validated'] == true,
