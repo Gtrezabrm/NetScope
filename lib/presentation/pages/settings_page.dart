@@ -87,11 +87,10 @@ class SettingsPage extends StatelessWidget {
     VoidCallback action,
   ) => Container(
     margin: const EdgeInsets.only(bottom: 10),
-    decoration: BoxDecoration(
+    child: Material(
       color: AppTheme.card(context),
       borderRadius: BorderRadius.circular(18),
-    ),
-    child: ListTile(
+      child: ListTile(
       onTap: action,
       leading: Container(
         width: 42,
@@ -117,6 +116,7 @@ class SettingsPage extends StatelessWidget {
         Icons.chevron_left_rounded,
         color: AppTheme.subtle(context),
       ),
+    ),
     ),
   );
 
