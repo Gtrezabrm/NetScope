@@ -65,7 +65,7 @@ class NetworkInfo {
           validated: false,
           transport: 'نامشخص',
           dnsServers: [],
-        )
+        );
       }
 
       final dns =
