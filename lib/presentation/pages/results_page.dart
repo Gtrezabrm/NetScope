@@ -98,9 +98,7 @@ class _ResultsPageState extends State<ResultsPage> {
   }
 
   Future<void> _copyCsv(BuildContext context) async {
-    await Clipboard.setData(
-      ClipboardData(text: resultsToCsv(widget.results)),
-    );
+    await Clipboard.setData(ClipboardData(text: resultsToCsv(widget.results)));
     if (context.mounted) {
       ScaffoldMessenger.of(
         context,

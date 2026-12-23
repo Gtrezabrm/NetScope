@@ -30,7 +30,22 @@ void main() {
           client.add(const [5, 0, 0, 1, 0, 0, 0, 0, 0, 0]);
         } else {
           // Echo the query id with a one-answer response header.
-          client.add([0, 12, data[2], data[3], 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0]);
+          client.add([
+            0,
+            12,
+            data[2],
+            data[3],
+            0x81,
+            0x80,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+          ]);
         }
         step++;
       }, onError: (_) {});
