@@ -1,9 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'data/app_storage.dart';
 import 'presentation/app.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    for (final name in ['Vazirmatn', 'Lalezar']) {
+      yield LicenseEntryWithLineBreaks([name], await rootBundle.loadString('assets/fonts/OFL-$name.txt'));
+    }
+  });
   final storage = AppStorage();
   final theme = await storage.loadTheme();
   runApp(_Root(initialTheme: theme, storage: storage));

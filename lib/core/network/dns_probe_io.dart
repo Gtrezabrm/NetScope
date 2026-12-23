@@ -32,7 +32,7 @@ Future<DnsProbeResult> probeDns(
     );
     socket.readEventsEnabled = true;
 
-    final transactionId = Random().nextInt(65536);
+    final transactionId = Random.secure().nextInt(65536);
     final query = _buildQuery(transactionId, domain, ipv6 ? 0x001C : 0x0001);
 
     final completer = Completer<DnsProbeResult>();

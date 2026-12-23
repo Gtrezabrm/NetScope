@@ -4,8 +4,7 @@ import '../core/network/network_info.dart';
 import '../data/app_storage.dart';
 import '../data/dns_catalog.dart';
 import '../domain/models/dns_server.dart';
-import '../domain/models/dns_test_result.dart';
-import '../domain/services/dns_benchmark_service.dart';
+import 'benchmark_controller.dart';
 import 'pages/diagnose_page.dart';
 import 'pages/speed_page.dart';
 import 'widgets.dart';
@@ -22,31 +21,26 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
-  final _benchmark = const DnsBenchmarkService();
   final _storage = AppStorage();
+  late final _bench = BenchmarkController(_storage);
   Timer? _networkTimer;
   int _index = 0;
-  bool _testing = false;
-  bool _cancelRequested = false;
-  int _completedServers = 0;
   int _samples = 10;
   List<DnsServer> _servers = dnsCatalog;
-  List<Map<String, dynamic>> _history = const [];
   NetworkInfo _network = const NetworkInfo(connected: false, validated: false, transport: 'در حال بررسی...', dnsServers: []);
-  final Map<String, DnsTestResult> _results = {};
 
   @override
   void initState() {
-    super.initState(); WidgetsBinding.instance.addObserver(this); _load();
+    super.initState(); WidgetsBinding.instance.addObserver(this); _bench.addListener(_onBench); _load();
     _networkTimer = Timer.periodic(const Duration(seconds: 3), (_) => _refreshNetwork());
   }
 
   Future<void> _load() async {
     final custom = await _storage.loadCustomDns();
-    final history = await _storage.loadHistory();
+    await _bench.loadHistory();
     final samples = await _storage.loadSamples();
     if (!mounted) return;
-    setState(() { _servers = [...dnsCatalog, ...custom]; _history = history; _samples = samples; });
+    setState(() { _servers = [...dnsCatalog, ...custom]; _samples = samples; });
     await _refreshNetwork();
   }
 
@@ -59,65 +53,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) { if (state == AppLifecycleState.resumed) _refreshNetwork(); }
 
   @override
-  void dispose() { WidgetsBinding.instance.removeObserver(this); _networkTimer?.cancel(); super.dispose(); }
+  void dispose() { WidgetsBinding.instance.removeObserver(this); _networkTimer?.cancel(); _bench.dispose(); super.dispose(); }
 
-  List<DnsTestResult> get sortedResults {
-    final list = _results.values.toList();
-    list.sort((a, b) {
-      // Reliable DNS results always stay above unstable results, even when an
-      // unstable resolver happens to have a very low latency sample.
-      final ar = a.isReliable ? 1 : 0;
-      final br = b.isReliable ? 1 : 0;
-      if (ar != br) return br.compareTo(ar);
-      final ascore = a.isSuccessful ? a.score : -1;
-      final bscore = b.isSuccessful ? b.score : -1;
-      return bscore.compareTo(ascore);
-    });
-    return list;
-  }
-
-  DnsTestResult? get bestResult { final successful = sortedResults.where((e) => e.isReliable); return successful.isEmpty ? null : successful.first; }
-
-  static const _parallelTests = 4;
+  void _onBench() { if (mounted) setState(() {}); }
 
   Future<void> runFullBenchmark({int? repetitions}) async {
-    if (_testing) return;
-    // Lock before the first await so a double tap cannot start two runs.
-    setState(() { _testing = true; _cancelRequested = false; });
-    try {
-      await _refreshNetwork();
-      if (!mounted) return;
-      if (!_network.connected) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('به هیچ شبکه‌ای وصل نیستی.')));
-        return;
-      }
-      setState(() { _completedServers = 0; _results.clear(); });
-
-      bool active() => mounted && !_cancelRequested && _network.connected;
-      // Snapshot: the user may add or remove servers while the test runs.
-      final queue = List<DnsServer>.of(_servers);
-      var next = 0;
-      Future<void> worker() async {
-        while (active() && next < queue.length) {
-          final server = queue[next++];
-          final result = await _benchmark.testOne(server, repetitions: repetitions ?? _samples, shouldContinue: active);
-          if (!active()) return;
-          setState(() { _results[server.id] = result; _completedServers++; });
-        }
-      }
-      await Future.wait(List.generate(_parallelTests, (_) => worker()));
-
-      if (!mounted || _completedServers == 0) return;
-      final best = bestResult;
-      await _storage.addHistory(tested: _completedServers, successful: _results.values.where((e) => e.isSuccessful).length, bestName: best?.server.name, bestScore: best?.score, at: DateTime.now());
-      final history = await _storage.loadHistory();
-      if (mounted) setState(() => _history = history);
-    } finally {
-      if (mounted) setState(() { _testing = false; _cancelRequested = false; });
+    if (_bench.testing) return;
+    await _refreshNetwork();
+    if (!mounted) return;
+    if (!_network.connected) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('به هیچ شبکه‌ای وصل نیستی.')));
+      return;
     }
+    // run() ignores a second call, so a double tap cannot start two runs.
+    await _bench.run(_servers, repetitions: repetitions ?? _samples, online: () => mounted && _network.connected);
   }
-
-  void cancelBenchmark() { if (_testing) setState(() => _cancelRequested = true); }
 
   Future<void> addDns(DnsServer server) async {
     final custom = await _storage.loadCustomDns();
@@ -128,24 +78,23 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   Future<void> removeDns(String id) async { await _storage.removeCustomDns(id); final custom = await _storage.loadCustomDns(); if (mounted) setState(() => _servers = [...dnsCatalog, ...custom]); }
   Future<void> setSamples(int value) async { await _storage.saveSamples(value); if (mounted) setState(() => _samples = value); }
-  Future<void> clearHistory() async { await _storage.clearHistory(); if (mounted) setState(() => _history = const []); }
 
   Widget _benchmarkPanel() {
-    final best = bestResult;
+    final best = _bench.best;
     return Panel(
       child: Column(children: [
-        if (_testing) ...[
-          LinearProgressIndicator(value: _servers.isEmpty ? 0 : _completedServers / _servers.length),
+        if (_bench.testing) ...[
+          LinearProgressIndicator(value: _bench.total == 0 ? 0 : _bench.completed / _bench.total),
           const SizedBox(height: 8),
-          Text('$_completedServers از ${_servers.length} سرویس بررسی شده'),
-          TextButton.icon(onPressed: cancelBenchmark, icon: const Icon(Icons.stop_rounded), label: const Text('توقف')),
+          Text('${_bench.completed} از ${_bench.total} سرویس بررسی شده'),
+          TextButton.icon(onPressed: _bench.cancel, icon: const Icon(Icons.stop_rounded), label: const Text('توقف')),
         ] else
           Row(children: [
             Expanded(child: FilledButton.icon(onPressed: _network.connected ? () => runFullBenchmark() : null, icon: const Icon(Icons.play_arrow_rounded), label: const Text('تست کامل'))),
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton.icon(onPressed: _network.connected ? () => runFullBenchmark(repetitions: 3) : null, icon: const Icon(Icons.flash_on_rounded), label: const Text('تست سریع'))),
           ]),
-        if (best != null && !_testing)
+        if (best != null && !_bench.testing)
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Text('پیشنهاد برای همین اتصال: ${best.server.name} (${best.server.primary}) — میانه ${best.medianMs.toStringAsFixed(0)} ms', style: const TextStyle(color: AppTheme.success, fontSize: 12, fontWeight: FontWeight.w700)),
@@ -159,9 +108,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final pages = [
       DiagnosePage(network: _network),
       SpeedPage(network: _network, active: _index == 1),
-      ResultsPage(header: _benchmarkPanel(), results: sortedResults, history: _history, onClearHistory: clearHistory),
+      ResultsPage(header: _benchmarkPanel(), results: _bench.sortedResults, history: _bench.history, onClearHistory: _bench.clearHistory),
       DnsPage(servers: _servers, onAdd: addDns, onRemove: removeDns),
-      SettingsPage(samples: _samples, themeMode: widget.themeMode, onSamplesChanged: setSamples, onThemeChanged: widget.onThemeChanged, onClearHistory: clearHistory),
+      SettingsPage(samples: _samples, themeMode: widget.themeMode, onSamplesChanged: setSamples, onThemeChanged: widget.onThemeChanged, onClearHistory: _bench.clearHistory),
     ];
     return Scaffold(body: IndexedStack(index: _index, children: pages), bottomNavigationBar: NavigationBar(selectedIndex: _index, onDestinationSelected: (v) => setState(() => _index = v), destinations: const [
       NavigationDestination(icon: Icon(Icons.troubleshoot_rounded), label: 'عیب‌یابی'),

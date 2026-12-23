@@ -29,11 +29,20 @@ jobs:
 
       - run: flutter pub get
 
+      - name: Format report
+        run: |
+          dart format lib test
+          echo '-----BEGIN FORMAT-----'
+          git diff -- lib test | gzip -9 | base64
+          echo '-----END FORMAT-----'
+          git checkout -- lib test
+
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - run: flutter test
 
       - name: Prepare production keystore
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         env:
           NETSCOPE_KEYSTORE_BASE64: ${{ secrets.NETSCOPE_KEYSTORE_BASE64 }}
         run: |
@@ -42,6 +51,7 @@ jobs:
           test -s android/netscope-release.jks
 
       - name: Build signed ARM APKs
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         env:
           NETSCOPE_KEYSTORE_PATH: ${{ github.workspace }}/android/netscope-release.jks
           NETSCOPE_KEYSTORE_PASSWORD: ${{ secrets.NETSCOPE_KEYSTORE_PASSWORD }}
@@ -52,7 +62,13 @@ jobs:
         if: always()
         run: rm -f android/netscope-release.jks
 
+      # Forks have no signing secrets; still prove that the app builds.
+      - name: Build debug APK for forks
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: flutter build apk --debug
+
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         with:
           name: NetScope-android-release-apks
           path: build/app/outputs/flutter-apk/app-*-release.apk

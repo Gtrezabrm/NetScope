@@ -7,6 +7,7 @@ import '../../domain/diagnostics/diagnoser.dart';
 import '../../domain/diagnostics/diagnostics_runner.dart';
 import '../../domain/diagnostics/models.dart';
 import '../../domain/diagnostics/report_text.dart';
+import '../proxy_panel.dart';
 import '../widgets.dart';
 
 class DiagnosePage extends StatefulWidget {
@@ -149,6 +150,7 @@ class _DiagnosePageState extends State<DiagnosePage> {
           ),
           const SizedBox(height: 12),
         ],
+        const ProxyPanel(),
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('تست مقصد و پورت دلخواه', style: TextStyle(fontWeight: FontWeight.w800)),

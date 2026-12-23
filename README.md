@@ -164,4 +164,4 @@ Built with ❤️ by **Gtrezabrm**.
 
 ## 📄 License
 
-Choose and add the project license before the first public GitHub release.
+Released under the [MIT License](LICENSE). The bundled Vazirmatn and Lalezar fonts are under the OFL.
