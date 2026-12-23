@@ -205,12 +205,12 @@ Future<SiteCheck> checkSite(String name, String host, TargetGroup group) async {
     if (alt != null) {
       final r2 = await _tcpTlsRetry(alt, host);
       if (r2.stage == SiteStage.ok)
-        return build(
+        { return build(
           SiteStage.poisoned,
           ip: address.address,
           dohIp: alt.address,
           dohOk: true,
-        );
+        ); }
       return build(
         r.stage,
         ip: address.address,

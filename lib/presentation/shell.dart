@@ -107,7 +107,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final custom = await _storage.loadCustomDns();
     if (custom.any((e) => e.primary == server.primary || e.id == server.id) ||
         dnsCatalog.any((e) => e.primary == server.primary))
-      return;
+      { return; }
     custom.add(server);
     await _storage.saveCustomDns(custom);
     if (mounted) setState(() => _servers = [...dnsCatalog, ...custom]);

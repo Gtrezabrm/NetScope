@@ -50,18 +50,18 @@ class _SpeedPageState extends State<SpeedPage> {
       final r = await _test.run(
         onUpdate: (phase, live) {
           if (mounted)
-            setState(() {
+            { setState(() {
               _phase = phase;
               _live = live;
-            });
+            }); }
         },
       );
       if (mounted && !_cancelled) setState(() => _result = r);
     } catch (e) {
       if (mounted && !_cancelled)
-        ScaffoldMessenger.of(
+        { ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('تست سرعت ناموفق بود: $e')));
+        ).showSnackBar(SnackBar(content: Text('تست سرعت ناموفق بود: $e'))); }
     } finally {
       if (mounted) setState(() => _running = false);
     }
@@ -72,9 +72,9 @@ class _SpeedPageState extends State<SpeedPage> {
 
   List<String> _advice(SpeedResult r) {
     if (r.idleMs == null)
-      return const [
+      { return const [
         'سرور تست سرعت (speed.cloudflare.com) در دسترس نیست. از بخش عیب‌یابی مسیر بین‌الملل را بررسی کن.',
-      ];
+      ]; }
     final out = <String>[];
     final down = r.downloadMbps;
     if (down == null) {
@@ -93,16 +93,16 @@ class _SpeedPageState extends State<SpeedPage> {
       out.add('سرعت دانلود برای کارهای معمول و ویدیوی HD مناسب است.');
     }
     if (r.throttled)
-      out.add(
+      { out.add(
         'سرعت در میانه دانلود به‌شدت افت کرد. این الگو با کاهش عمدی سرعت پس از چند ثانیه (throttling) سازگار است؛ تست‌های کوتاه آن را نمی‌بینند.',
-      );
+      ); }
     if (r.uploadMbps != null && r.uploadMbps! < 1)
-      out.add('آپلود پایین است؛ تماس تصویری و ارسال فایل کند خواهد بود.');
+      { out.add('آپلود پایین است؛ تماس تصویری و ارسال فایل کند خواهد بود.'); }
     final bloat = r.bloatMs;
     if (bloat != null && bloat > 100)
-      out.add(
+      { out.add(
         'هنگام مصرف، تأخیر ${bloat.toStringAsFixed(0)} ms بیشتر می‌شود (Bufferbloat). اگر مودم QoS یا SQM دارد فعالش کن.',
-      );
+      ); }
     return out;
   }
 

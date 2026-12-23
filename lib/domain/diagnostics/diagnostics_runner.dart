@@ -37,11 +37,11 @@ class DiagnosticsRunner {
     step('خواندن وضعیت شبکه', 0.02);
     final network = await NetworkInfo.read();
     if (!network.connected)
-      return Snapshot(
+      { return Snapshot(
         network: network,
         sites: const [],
         takenAt: DateTime.now(),
-      );
+      ); }
 
     step('بررسی دسترسی به سایت‌ها', 0.10);
     final sites = await Future.wait(

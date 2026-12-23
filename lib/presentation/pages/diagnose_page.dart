@@ -46,10 +46,10 @@ class _DiagnosePageState extends State<DiagnosePage> {
       final snapshot = await const DiagnosticsRunner().run(
         onProgress: (s, p) {
           if (mounted)
-            setState(() {
+            { setState(() {
               _step = s;
               _progress = p;
-            });
+            }); }
         },
       );
       if (!mounted) return;
@@ -59,9 +59,9 @@ class _DiagnosePageState extends State<DiagnosePage> {
       });
     } catch (e) {
       if (mounted)
-        ScaffoldMessenger.of(
+        { ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('عیب‌یابی کامل نشد: $e')));
+        ).showSnackBar(SnackBar(content: Text('عیب‌یابی کامل نشد: $e'))); }
     } finally {
       if (mounted) setState(() => _running = false);
     }
@@ -194,13 +194,13 @@ class _DiagnosePageState extends State<DiagnosePage> {
                                       ClipboardData(text: e.hint),
                                     );
                                     if (context.mounted)
-                                      ScaffoldMessenger.of(
+                                      { ScaffoldMessenger.of(
                                         context,
                                       ).showSnackBar(
                                         SnackBar(
                                           content: Text('کپی شد: ${e.hint}'),
                                         ),
-                                      );
+                                      ); }
                                   },
                                   child: Text(
                                     '${e.hint}  📋',
@@ -255,7 +255,7 @@ class _DiagnosePageState extends State<DiagnosePage> {
                   ),
                 );
                 if (context.mounted)
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  { ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
                         _includeIp
@@ -263,7 +263,7 @@ class _DiagnosePageState extends State<DiagnosePage> {
                             : 'گزارش کپی شد (بدون IP تو).',
                       ),
                     ),
-                  );
+                  ); }
               },
               icon: const Icon(Icons.copy_all_rounded),
               label: const Text('کپی گزارش کامل'),
