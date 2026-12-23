@@ -91,32 +91,32 @@ class SettingsPage extends StatelessWidget {
       color: AppTheme.card(context),
       borderRadius: BorderRadius.circular(18),
       child: ListTile(
-      onTap: action,
-      leading: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: AppTheme.primary.withValues(alpha: .10),
-          borderRadius: BorderRadius.circular(13),
+        onTap: action,
+        leading: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: AppTheme.primary.withValues(alpha: .10),
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Icon(icon, color: AppTheme.primaryBright),
         ),
-        child: Icon(icon, color: AppTheme.primaryBright),
-      ),
-      title: Text(
-        title,
-        style: TextStyle(
-          color: AppTheme.text(context),
-          fontWeight: FontWeight.w700,
+        title: Text(
+          title,
+          style: TextStyle(
+            color: AppTheme.text(context),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: TextStyle(color: AppTheme.subtle(context), fontSize: 10),
+        ),
+        trailing: Icon(
+          Icons.chevron_left_rounded,
+          color: AppTheme.subtle(context),
         ),
       ),
-      subtitle: Text(
-        subtitle,
-        style: TextStyle(color: AppTheme.subtle(context), fontSize: 10),
-      ),
-      trailing: Icon(
-        Icons.chevron_left_rounded,
-        color: AppTheme.subtle(context),
-      ),
-    ),
     ),
   );
 
