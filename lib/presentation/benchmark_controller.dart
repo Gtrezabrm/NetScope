@@ -40,8 +40,9 @@ class BenchmarkController extends ChangeNotifier {
     return list;
   }
 
-  DnsTestResult? get best => completed < total ? null :
-      sortedResults.where((e) => e.isReliable).firstOrNull;
+  DnsTestResult? get best => completed < total
+      ? null
+      : sortedResults.where((e) => e.isReliable).firstOrNull;
 
   Future<void> loadHistory() async {
     history = await _storage.loadHistory();
