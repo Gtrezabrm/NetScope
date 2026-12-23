@@ -19,6 +19,7 @@ Future<int> tlsViaSocks5(
   String proxyHost = '127.0.0.1',
   int targetPort = 443,
   Duration timeout = const Duration(seconds: 10),
+  bool Function(X509Certificate)? onBadCertificate,
 }) async {
   final watch = Stopwatch()..start();
   final socket = await RawSocket.connect(
@@ -60,6 +61,7 @@ Future<int> tlsViaSocks5(
       socket,
       subscription: reader.subscription,
       host: host,
+      onBadCertificate: onBadCertificate,
     ).timeout(timeout);
     return watch.elapsedMilliseconds;
   } finally {

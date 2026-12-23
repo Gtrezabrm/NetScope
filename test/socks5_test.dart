@@ -18,6 +18,53 @@ Future<ServerSocket> fakeProxy(List<int> reply) async {
 }
 
 void main() {
+  test('TLS handshake completes through the proxy', () async {
+    final dir = await Directory.systemTemp.createTemp('socks');
+    final made = await Process.run('openssl', [
+      'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
+      '-subj', '/CN=example.com',
+      '-keyout', '${dir.path}/key.pem', '-out', '${dir.path}/cert.pem',
+    ]);
+    expect(made.exitCode, 0);
+    final context = SecurityContext()
+      ..useCertificateChain('${dir.path}/cert.pem')
+      ..usePrivateKey('${dir.path}/key.pem');
+    final tls = await SecureServerSocket.bind(InternetAddress.loopbackIPv4, 0, context);
+    tls.listen((c) => c.done.ignore(), onError: (_) {});
+
+    // Minimal relay: greeting, CONNECT reply, then pipe bytes to the server.
+    final proxy = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    proxy.listen((client) {
+      client.done.ignore();
+      Socket? upstream;
+      var step = 0;
+      client.listen((data) async {
+        if (step == 0) {
+          step = 1;
+          client.add(const [5, 0]);
+        } else if (step == 1) {
+          step = 2;
+          upstream = await Socket.connect(InternetAddress.loopbackIPv4, tls.port);
+          upstream!.done.ignore();
+          upstream!.listen(client.add, onError: (_) {});
+          client.add(const [5, 0, 0, 1, 0, 0, 0, 0, 0, 0]);
+        } else {
+          upstream!.add(data);
+        }
+      }, onError: (_) {}, onDone: () => upstream?.destroy());
+    });
+
+    final ms = await tlsViaSocks5(
+      'example.com',
+      proxyPort: proxy.port,
+      onBadCertificate: (_) => true,
+    );
+    expect(ms, greaterThanOrEqualTo(0));
+    await proxy.close();
+    await tls.close();
+    await dir.delete(recursive: true);
+  });
+
   test('refused target is reported', () async {
     final server = await fakeProxy(const [5, 5, 0, 1, 0, 0, 0, 0, 0, 0]);
     await expectLater(

@@ -40,7 +40,7 @@ class BenchmarkController extends ChangeNotifier {
     return list;
   }
 
-  DnsTestResult? get best =>
+  DnsTestResult? get best => completed < total ? null :
       sortedResults.where((e) => e.isReliable).firstOrNull;
 
   Future<void> loadHistory() async {
@@ -95,7 +95,8 @@ class BenchmarkController extends ChangeNotifier {
 
     try {
       await Future.wait(List.generate(_parallelTests, (_) => worker()));
-      if (_disposed || completed == 0) return;
+      // A stopped or interrupted run is partial: show it, but do not record it.
+      if (_disposed || completed < total) return;
       final winner = best;
       await _storage.addHistory(
         tested: completed,
