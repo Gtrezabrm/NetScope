@@ -165,3 +165,10 @@ Built with ❤️ by **Gtrezabrm**.
 ## 📄 License
 
 Released under the [MIT License](LICENSE). The bundled Vazirmatn and Lalezar fonts are under the OFL.
+
+## Experimental: bundled Lantern proxy (this branch only)
+
+The arm64 build of this branch contains
+[lantern-proxy](https://github.com/FossilizedProgrammer/lantern-proxy) (GPL-3.0,
+derived from Lantern), built by CI from the commit pinned in the workflow. An APK
+that includes it is covered by GPL-3.0. Not affiliated with Lantern.

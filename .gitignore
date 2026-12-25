@@ -35,3 +35,6 @@ linux/flutter/ephemeral/
 *.jks
 *.keystore
 key.properties
+
+.lantern/
+android/app/src/main/jniLibs/

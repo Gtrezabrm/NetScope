@@ -7,6 +7,7 @@ import '../../domain/diagnostics/diagnoser.dart';
 import '../../domain/diagnostics/diagnostics_runner.dart';
 import '../../domain/diagnostics/models.dart';
 import '../../domain/diagnostics/report_text.dart';
+import '../lantern_panel.dart';
 import '../proxy_panel.dart';
 import '../proxy_scan_panel.dart';
 import '../widgets.dart';
@@ -282,6 +283,7 @@ class _DiagnosePageState extends State<DiagnosePage> {
             const SizedBox(height: 12),
           ],
           const ProxyPanel(),
+          const LanternPanel(),
           const ProxyScanPanel(),
           Panel(
             child: Column(

@@ -1,6 +1,7 @@
 package com.netscope.app
 
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.NetworkCapabilities
@@ -15,6 +16,32 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "netscope/lantern")
+            .setMethodCallHandler { call, result ->
+                try {
+                    val intent = Intent(this, LanternService::class.java)
+                    when (call.method) {
+                        "start" -> {
+                            if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+                            result.success(null)
+                        }
+                        "stop" -> {
+                            stopService(intent)
+                            result.success(null)
+                        }
+                        "status" -> result.success(
+                            mapOf(
+                                "available" to LanternService.binary(this).exists(),
+                                "running" to LanternService.running(),
+                                "log" to LanternService.log()
+                            )
+                        )
+                        else -> result.notImplemented()
+                    }
+                } catch (t: Throwable) {
+                    result.error("lantern", t.message, null)
+                }
+            }
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
         channel.setMethodCallHandler { call, result ->
             if (call.method == "getNetworkInfo") {

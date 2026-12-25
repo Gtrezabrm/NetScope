@@ -26,6 +26,14 @@ android {
     compileSdk 35
     ndkVersion flutter.ndkVersion
 
+    // lantern-proxy is an executable shipped as a native library, so it has to
+    // be extracted to disk to be run.
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8

@@ -29,6 +29,34 @@ jobs:
 
       - run: flutter pub get
 
+      # lantern-proxy (GPL-3.0), pinned to a reviewed commit: its only change to
+      # Lantern's own radiance code is the upstream-proxy support.
+      - uses: actions/checkout@v4
+        with:
+          repository: FossilizedProgrammer/lantern-proxy
+          ref: 5764f5f30a5c24e04263d4d8cd48e9ddcbd98210
+          path: .lantern
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .lantern/go.mod
+          cache-dependency-path: .lantern/go.sum
+
+      - name: Build Lantern proxy for arm64
+        working-directory: .lantern
+        env:
+          GOOS: android
+          GOARCH: arm64
+          CGO_ENABLED: '1'
+        run: |
+          tools="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC="$tools/aarch64-linux-android21-clang" CXX="$tools/aarch64-linux-android21-clang++"
+          out="$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/liblantern.so"
+          mkdir -p "$(dirname "$out")"
+          go build -tags with_gvisor,with_quic,with_wireguard,with_utls,with_grpc,novpn \
+            -trimpath -ldflags "-s -w -checklinkname=0" -o "$out" ./cmd/lantern-proxy
+          ls -lh "$out"
+
       - name: Check formatting
         run: |
           dart format lib test
