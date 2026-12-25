@@ -42,6 +42,10 @@ jobs:
           go-version-file: .lantern/go.mod
           cache-dependency-path: .lantern/go.sum
 
+      - name: Give the proxy a device ID on Android
+        working-directory: .lantern
+        run: git apply "$GITHUB_WORKSPACE/tools/lantern-android-device-id.patch"
+
       - name: Build Lantern proxy for arm64
         working-directory: .lantern
         env:
