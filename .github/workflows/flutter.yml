@@ -94,7 +94,7 @@ jobs:
           NETSCOPE_KEYSTORE_PATH: ${{ github.workspace }}/android/netscope-release.jks
           NETSCOPE_KEYSTORE_PASSWORD: ${{ secrets.NETSCOPE_KEYSTORE_PASSWORD }}
           NETSCOPE_KEY_ALIAS: ${{ secrets.NETSCOPE_KEY_ALIAS }}
-        run: flutter build apk --release --split-per-abi
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64
 
       - name: Remove temporary keystore
         if: always()
