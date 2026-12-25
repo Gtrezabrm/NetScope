@@ -137,8 +137,7 @@ class _LanternPanelState extends State<LanternPanel> {
               style: const TextStyle(fontSize: 11),
             ),
             TextButton(
-              onPressed: () =>
-                  Clipboard.setData(ClipboardData(text: command)),
+              onPressed: () => Clipboard.setData(ClipboardData(text: command)),
               child: const Text('کپی دستور'),
             ),
           ],
