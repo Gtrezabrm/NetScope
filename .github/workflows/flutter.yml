@@ -105,9 +105,11 @@ jobs:
         if: github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.actor == 'dependabot[bot]')
         run: flutter build apk --debug
 
-      - uses: actions/upload-artifact@v4
+      # The APK is uploaded as it is (no zip around it), so the phone can install
+      # the download directly.
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
         with:
-          name: NetScope-android-release-apks
-          path: build/app/outputs/flutter-apk/app-*-release.apk
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          archive: false
           if-no-files-found: error
