@@ -7,6 +7,7 @@ import 'presentation/app.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await LiquidGlassWidgets.initialize();
   LicenseRegistry.addLicense(() async* {
     for (final name in ['Vazirmatn', 'Lalezar']) {

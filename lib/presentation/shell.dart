@@ -221,6 +221,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       body: IndexedStack(index: _index, children: pages),
       extendBody: true,
       bottomNavigationBar: GlassTabBar.bottom(
+        quality: GlassQuality.standard,
         selectedIndex: _index,
         onTabSelected: (v) => setState(() => _index = v),
         horizontalPadding: 12,

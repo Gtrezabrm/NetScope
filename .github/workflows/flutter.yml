@@ -56,6 +56,15 @@ jobs:
           go build -tags with_gvisor,with_quic,with_wireguard,with_utls,with_grpc,novpn \
             -trimpath -ldflags "-s -w -checklinkname=0" -o "$out" ./cmd/lantern-proxy
           ls -lh "$out"
+          sysroot="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          cp "$sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$(dirname "$out")/"
+          # Fail here, not on the phone, if a library is neither Android's nor shipped.
+          needed=$("$tools/llvm-readelf" -d "$out" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
+          echo "$needed"
+          for lib in $needed; do
+            case "$lib" in libc.so|libm.so|libdl.so|liblog.so|libandroid.so) continue ;; esac
+            test -f "$(dirname "$out")/$lib" || { echo "missing $lib"; exit 1; }
+          done
 
       - name: Check formatting
         run: |

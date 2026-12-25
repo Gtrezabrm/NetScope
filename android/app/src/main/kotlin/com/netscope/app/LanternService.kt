@@ -76,6 +76,7 @@ class LanternService : Service() {
                 "--data-path", data.absolutePath,
                 "--log-path", logs.absolutePath
             ).redirectErrorStream(true)
+            builder.environment()["LD_LIBRARY_PATH"] = applicationInfo.nativeLibraryDir
             builder.environment()["HOME"] = filesDir.absolutePath
             builder.environment()["TMPDIR"] = cacheDir.absolutePath
             val started = builder.start()

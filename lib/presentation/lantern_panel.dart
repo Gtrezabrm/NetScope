@@ -52,6 +52,12 @@ class _LanternPanelState extends State<LanternPanel> {
         if (kind != null) proxy = LocalProxy(_port, kind);
       }
       if (!mounted) return;
+      if (_available == (s?['available'] == true) &&
+          _running == running &&
+          _log == '${s?['log'] ?? ''}' &&
+          _proxy == proxy) {
+        return;
+      }
       setState(() {
         _available = s?['available'] == true;
         _running = running;

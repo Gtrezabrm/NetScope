@@ -9,7 +9,6 @@ import '../../domain/diagnostics/models.dart';
 import '../../domain/diagnostics/report_text.dart';
 import '../lantern_panel.dart';
 import '../proxy_panel.dart';
-import '../proxy_scan_panel.dart';
 import '../widgets.dart';
 
 class DiagnosePage extends StatefulWidget {
@@ -284,7 +283,6 @@ class _DiagnosePageState extends State<DiagnosePage> {
           ],
           const ProxyPanel(),
           const LanternPanel(),
-          const ProxyScanPanel(),
           Panel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
