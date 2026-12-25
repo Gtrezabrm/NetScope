@@ -1,5 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../core/app_theme.dart';
+
+/// Panels below this widget are drawn as glass.
+class GlassScope extends InheritedWidget {
+  const GlassScope({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<GlassScope>() != null;
+
+  @override
+  bool updateShouldNotify(GlassScope oldWidget) => false;
+}
 
 class Panel extends StatelessWidget {
   final Widget child;
@@ -8,7 +20,28 @@ class Panel extends StatelessWidget {
 
   // Material (not a coloured box) so ListTiles and buttons inside show ink.
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) =>
+      GlassScope.of(context) ? _glass(context) : _solid(context);
+
+  Widget _glass(BuildContext context) => GlassCard(
+    width: double.infinity,
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: EdgeInsets.zero,
+    useOwnLayer: true,
+    quality: GlassQuality.standard,
+    child: Material(
+      type: MaterialType.transparency,
+      shape: accent == null
+          ? null
+          : RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: accent!.withValues(alpha: .5)),
+            ),
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
+    ),
+  );
+
+  Widget _solid(BuildContext context) => Container(
     width: double.infinity,
     margin: const EdgeInsets.only(bottom: 12),
     child: Material(

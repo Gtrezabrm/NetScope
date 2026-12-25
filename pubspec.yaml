@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  liquid_glass_widgets: ^1.33.0
   shared_preferences: ^2.5.5
 
 dev_dependencies:

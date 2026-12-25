@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../core/network/network_info.dart';
 import '../data/app_storage.dart';
 import '../data/dns_catalog.dart';
@@ -185,7 +186,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      DiagnosePage(network: _network),
+      // Coloured backdrop so the glass has something to refract.
+      DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [
+              AppTheme.primary.withValues(alpha: .22),
+              Colors.transparent,
+              AppTheme.success.withValues(alpha: .16),
+            ],
+          ),
+        ),
+        child: GlassScope(child: DiagnosePage(network: _network)),
+      ),
       SpeedPage(network: _network, active: _index == 1),
       ResultsPage(
         header: _benchmarkPanel(),
@@ -204,24 +219,20 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     ];
     return Scaffold(
       body: IndexedStack(index: _index, children: pages),
-      bottomNavigationBar: NavigationBar(
+      extendBody: true,
+      bottomNavigationBar: GlassTabBar.bottom(
         selectedIndex: _index,
-        onDestinationSelected: (v) => setState(() => _index = v),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.troubleshoot_rounded),
-            label: 'عیب‌یابی',
-          ),
-          NavigationDestination(icon: Icon(Icons.speed_rounded), label: 'سرعت'),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_rounded),
-            label: 'تست DNS',
-          ),
-          NavigationDestination(icon: Icon(Icons.dns_rounded), label: 'DNSها'),
-          NavigationDestination(
-            icon: Icon(Icons.tune_rounded),
-            label: 'تنظیمات',
-          ),
+        onTabSelected: (v) => setState(() => _index = v),
+        horizontalPadding: 12,
+        verticalPadding: 10,
+        selectedIconColor: AppTheme.primaryBright,
+        unselectedIconColor: AppTheme.muted(context),
+        tabs: const [
+          GlassTab(icon: Icon(Icons.troubleshoot_rounded), label: 'عیب‌یابی'),
+          GlassTab(icon: Icon(Icons.speed_rounded), label: 'سرعت'),
+          GlassTab(icon: Icon(Icons.bar_chart_rounded), label: 'تست DNS'),
+          GlassTab(icon: Icon(Icons.dns_rounded), label: 'DNSها'),
+          GlassTab(icon: Icon(Icons.tune_rounded), label: 'تنظیمات'),
         ],
       ),
     );

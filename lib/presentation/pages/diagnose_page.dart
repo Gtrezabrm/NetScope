@@ -8,6 +8,7 @@ import '../../domain/diagnostics/diagnostics_runner.dart';
 import '../../domain/diagnostics/models.dart';
 import '../../domain/diagnostics/report_text.dart';
 import '../proxy_panel.dart';
+import '../proxy_scan_panel.dart';
 import '../widgets.dart';
 
 class DiagnosePage extends StatefulWidget {
@@ -95,8 +96,14 @@ class _DiagnosePageState extends State<DiagnosePage> {
     final s = _snapshot;
     final n = widget.network;
     return SafeArea(
+      bottom: false,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 30),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          22,
+          20,
+          30 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           const PageTitle(
             'عیب‌یابی',
@@ -275,6 +282,7 @@ class _DiagnosePageState extends State<DiagnosePage> {
             const SizedBox(height: 12),
           ],
           const ProxyPanel(),
+        const ProxyScanPanel(),
           Panel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

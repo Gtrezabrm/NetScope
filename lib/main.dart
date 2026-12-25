@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'data/app_storage.dart';
 import 'presentation/app.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await LiquidGlassWidgets.initialize();
   LicenseRegistry.addLicense(() async* {
     for (final name in ['Vazirmatn', 'Lalezar']) {
       yield LicenseEntryWithLineBreaks([
@@ -15,7 +17,12 @@ Future<void> main() async {
   });
   final storage = AppStorage();
   final theme = await storage.loadTheme();
-  runApp(_Root(initialTheme: theme, storage: storage));
+  runApp(
+    LiquidGlassWidgets.wrap(
+      brightnessResolver: Theme.maybeBrightnessOf,
+      child: _Root(initialTheme: theme, storage: storage),
+    ),
+  );
 }
 
 class _Root extends StatefulWidget {

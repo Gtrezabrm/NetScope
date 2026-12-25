@@ -11,7 +11,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('عیب‌یابی'), findsWidgets);
-    expect(find.text('سرعت'), findsOneWidget);
+    expect(find.text('سرعت'), findsWidgets);
     // Dispose the app so its periodic network timer is cancelled.
     await tester.pumpWidget(const SizedBox());
   });
