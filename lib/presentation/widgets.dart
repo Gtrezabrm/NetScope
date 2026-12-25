@@ -23,7 +23,7 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) =>
       GlassScope.of(context) ? _glass(context) : _solid(context);
 
-  Widget _glass(BuildContext context) => GlassCard(
+  Widget _glass(BuildContext context) => GlassContainer.card(
     width: double.infinity,
     margin: const EdgeInsets.only(bottom: 12),
     padding: EdgeInsets.zero,
