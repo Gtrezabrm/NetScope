@@ -282,7 +282,7 @@ class _DiagnosePageState extends State<DiagnosePage> {
             const SizedBox(height: 12),
           ],
           const ProxyPanel(),
-        const ProxyScanPanel(),
+          const ProxyScanPanel(),
           Panel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
