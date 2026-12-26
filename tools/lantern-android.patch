@@ -61,3 +61,26 @@ index f42c122..11a339e 100644
  // resolveListenAddr turns either a bare port ("18071") or a host:port into a
  // dialable listen address, filling in the default host when only a port is given.
  func resolveListenAddr(host, value string) (string, error) {
+diff --git a/third_party/radiance/vpn/boxoptions.go b/third_party/radiance/vpn/boxoptions.go
+index 5766425..2bb157d 100644
+--- a/third_party/radiance/vpn/boxoptions.go
++++ b/third_party/radiance/vpn/boxoptions.go
+@@ -8,6 +8,7 @@ import (
+ 	"log/slog"
+ 	"os"
+ 	"path/filepath"
++	"runtime"
+ 	"slices"
+ 	"strings"
+ 	"time"
+@@ -151,7 +152,9 @@ func baseOpts(basePath string) O.Options {
+ 			},
+ 		},
+ 		Route: &O.RouteOptions{
+-			AutoDetectInterface: true,
++			// An ordinary Android app may not open a netlink socket, and this
++			// build has no TUN to keep its own traffic out of.
++			AutoDetectInterface: runtime.GOOS != "android",
+ 			Rules:               baseRoutingRules(),
+ 			RuleSet:             splitTunnelRuleSet(basePath),
+ 			DefaultDomainResolver: &O.DomainResolveOptions{

@@ -42,7 +42,7 @@ jobs:
           go-version-file: .lantern/go.mod
           cache-dependency-path: .lantern/go.sum
 
-      - name: Give the proxy a device ID on Android
+      - name: Adapt the proxy to an ordinary Android app
         working-directory: .lantern
         run: git apply "$GITHUB_WORKSPACE/tools/lantern-android.patch"
 
