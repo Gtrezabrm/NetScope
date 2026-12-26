@@ -100,6 +100,17 @@ jobs:
           NETSCOPE_KEY_ALIAS: ${{ secrets.NETSCOPE_KEY_ALIAS }}
         run: flutter build apk --release --split-per-abi --target-platform android-arm64
 
+      - name: Verify the APK
+        if: github.event_name == 'push'
+        run: |
+          apk=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/zipalign" -c 4 "$apk"
+          unzip -tq "$apk"
+          stat -c 'size %s' "$apk"
+          sha256sum "$apk"
+
       - name: Remove temporary keystore
         if: always()
         run: rm -f android/netscope-release.jks
