@@ -1,0 +1,63 @@
+diff --git a/cmd/lantern-proxy/main.go b/cmd/lantern-proxy/main.go
+index f42c122..11a339e 100644
+--- a/cmd/lantern-proxy/main.go
++++ b/cmd/lantern-proxy/main.go
+@@ -25,12 +25,14 @@ import (
+ 	"os"
+ 	"os/signal"
+ 	"path/filepath"
++	"runtime"
+ 	"strconv"
+ 	"strings"
+ 	"syscall"
+ 	"time"
+ 
+ 	"github.com/getlantern/radiance/backend"
++	"github.com/getlantern/radiance/common/deviceid"
+ 	"github.com/getlantern/radiance/vpn"
+ 
+ 	"github.com/FossilizedProgrammer/lantern-proxy/internal/localproxy"
+@@ -187,6 +189,9 @@ func run(args []string) error {
+ 		LogDir:                   *logPath,
+ 		LogLevel:                 *logLevel,
+ 		PreserveTelemetryConsent: true,
++		// Android expects the host app to supply the device ID; without one the
++		// account server refuses to create the anonymous user.
++		DeviceID: deviceid.Get(*dataPath),
+ 	})
+ 	if restoreStdout != nil {
+ 		restoreStdout()
+@@ -269,7 +274,12 @@ func superviseTunnel(ctx context.Context, be *backend.LocalBackend, connectTag,
+ 			}
+ 			continue
+ 		}
+-		if err := be.ConnectVPN(ctx, target); err != nil {
++		fmt.Printf("netscope: connect starting (status %q)\n", be.VPNStatus())
++		watchdog := time.AfterFunc(45*time.Second, dumpConnectStacks)
++		err := be.ConnectVPN(ctx, target)
++		watchdog.Stop()
++		fmt.Printf("netscope: connect returned: %v\n", err)
++		if err != nil {
+ 			if ctx.Err() != nil {
+ 				return
+ 			}
+@@ -292,6 +302,19 @@ func superviseTunnel(ctx context.Context, be *backend.LocalBackend, connectTag,
+ 	}
+ }
+ 
++// dumpConnectStacks prints where a connect that is taking too long is waiting.
++func dumpConnectStacks() {
++	buf := make([]byte, 4<<20)
++	buf = buf[:runtime.Stack(buf, true)]
++	fmt.Println("netscope: connect still running after 45s; stacks follow")
++	for _, g := range strings.Split(string(buf), "\n\n") {
++		if strings.Contains(g, "main.superviseTunnel") || strings.Contains(g, "radiance/vpn.") {
++			fmt.Println(g)
++		}
++	}
++	fmt.Println("netscope: end of stacks")
++}
++
+ // resolveListenAddr turns either a bare port ("18071") or a host:port into a
+ // dialable listen address, filling in the default host when only a port is given.
+ func resolveListenAddr(host, value string) (string, error) {

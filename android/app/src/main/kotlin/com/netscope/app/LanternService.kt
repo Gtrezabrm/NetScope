@@ -32,7 +32,7 @@ class LanternService : Service() {
 
         private fun add(line: String) = synchronized(lines) {
             lines.addLast(line.take(300))
-            while (lines.size > 60) lines.removeFirst()
+            while (lines.size > 800) lines.removeFirst()
         }
     }
 
